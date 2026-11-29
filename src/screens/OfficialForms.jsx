@@ -35,8 +35,9 @@ const normalizeGuidanceRow=row=>({
 
 const ANNUAL_MONTHS=[9,10,11,12,1,2,3,4,5]
 const ANNUAL_SOURCES=[
- {table:'group_sessions',label:'التوجيه الجمعي',dates:['session_date','meeting_date','activity_date','date','created_at'],grouped:true},
+ {table:'group_sessions',label:'إرشاد جماعي',dates:['session_date','meeting_date','activity_date','date','created_at'],grouped:true},
  {table:'guidance_sessions',label:'التوجيه المهني',dates:['session_date','guidance_date','activity_date','date','created_at']},
+ {table:'consultations',label:'استشارات طلابية',dates:['consultation_date','created_at']},
  {table:'parliament_team_meetings',label:'اجتماعات البرلمان الطلابي',dates:['meeting_date','session_date','date','created_at']},
  {table:'focused_interview_followups',label:'رصد ومتابعة المقابلات الفردية المركزة',dates:['interview_date','followup_date','meeting_day','date','created_at']},
  {table:'interviews',label:'المقابلات',dates:['interview_date','meeting_date','date','created_at']},
@@ -171,7 +172,7 @@ useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monito
 },[id,profile?.id,profile?.school_id,form.school_year_id,form.semester_id])
 useEffect(()=>{if(!notice)return;const timer=window.setTimeout(()=>setNotice(''),2000);return()=>window.clearTimeout(timer)},[notice])
  useEffect(()=>{
-  if(!profile?.school_id||!form.school_year_id||isGuidanceFollowup||id==='parliament-members'||id==='hot-case-notice'||['meeting-principal','meeting-teacher','meeting-parents','group-counseling-plan','group-session-details','semester-report'].includes(id))return
+  if(!profile?.school_id||!form.school_year_id||isGuidanceFollowup||id==='parliament-members'||id==='hot-case-notice'||id==='annual-plan'||['meeting-principal','meeting-teacher','meeting-parents','group-counseling-plan','group-session-details','semester-report'].includes(id))return
   try{const key=`official-form-${id}-${profile.school_id}-${form.school_year_id}`;const raw=localStorage.getItem(key);if(raw){const saved=JSON.parse(raw);if(saved&&typeof saved==='object')setForm(prev=>({...prev,...saved,school_year_id:form.school_year_id}))}}catch(e){console.warn('تعذر تحميل بيانات النموذج المحفوظة للمدرسة والسنة المحددتين',e)}
  },[id,profile?.school_id,form.school_year_id,isGuidanceFollowup])
  useEffect(()=>{let alive=true;(async()=>{try{const[p,a]=await Promise.all([currentProfile(),listActiveAcademicData()]);if(!alive)return;let effectiveProfile=p;
@@ -287,6 +288,7 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
    const selectedYear=(academic.years||[]).find(y=>y.id===form.school_year_id)||(academic.years||[]).find(y=>y.is_active)||(academic.years||[])[0]
    const yearId=selectedYear?.id
    let savedAnnualForm=null
+ const errors=[]
    try{
     const annualRecords=await listOfficialFormRecords(["annual-plan"],yearId||"","",profile?.school_id||"")
     if(!alive)return
@@ -299,7 +301,8 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
     const {data}=await db.from('group_counseling_groups').select('id').eq('counselor_id',profile.id)
     groupIds=(data||[]).map(x=>x.id)
    }catch{}
-   const totals=new Map(ANNUAL_SOURCES.map(src=>[src.label,{label:src.label,total:0,months:{}}]))
+   const annualExtraLabels=['إرشاد فردي - دراسة حالة','التوجيه الجمعي','أنشطة تفريغ'];
+ const totals=new Map([...ANNUAL_SOURCES.map(src=>src.label),...annualExtraLabels].map(label=>[label,{label,total:0,months:{}}]))
    const interviewPeople=['مدير المدرسة','معلم','ولي الأمر','مؤسسات أخرى','تدريب خريجي الجامعات']
   const interviewTopics=['نفسية','سلوكية','تربوية']
   const interviewTotals=new Map()
@@ -307,7 +310,7 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
    const label=`مقابلة مع ${person} (${topic})`
    interviewTotals.set(`${person}||${topic}`,{label,total:0,months:{}})
   }))
-   const errors=[]
+
    await Promise.all(ANNUAL_SOURCES.map(async source=>{
     try{
      // The principal/teacher/parent meeting forms currently persist their rows
@@ -348,7 +351,33 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
      })
     }catch(e){errors.push(`${source.table}: ${e.message||'تعذر القراءة'}`)}
    }))
-   // Count activity records saved for this school and academic year.
+
+ // Count case studies and collective-guidance meetings from official form records.
+ try{
+   const records=await listOfficialFormRecords(['case-study','guidance-meetings-followup'],yearId||'', '', profile?.school_id||'');
+   const addOfficialCount=(label,dateValue)=>{
+     const d=annualDate({date:dateValue},['date']);
+     if(!ANNUAL_MONTHS.includes(d.month))return;
+     if(d.year&&selectedYear?.start_date&&selectedYear?.end_date){
+       const sy=new Date(selectedYear.start_date).getFullYear(),ey=new Date(selectedYear.end_date).getFullYear();
+       if(d.year<Math.min(sy,ey)||d.year>Math.max(sy,ey))return;
+     }
+     const item=totals.get(label);
+     if(item){item.total++;item.months[d.month]=(item.months[d.month]||0)+1;}
+   };
+   records.forEach(record=>{
+     const data=record.form_data||{};
+     if(record.form_id==='case-study'){
+       const values=data.values||{};
+       addOfficialCount('إرشاد فردي - دراسة حالة',values['تاريخ فتح الحالة']||values['التاريخ']);
+     }
+     if(record.form_id==='guidance-meetings-followup'){
+       (data.rows||[]).forEach(row=>addOfficialCount('التوجيه الجمعي',row.date));
+     }
+   });
+ }catch(e){errors.push('دراسة الحالة والتوجيه الجمعي: '+(e.message||'تعذر القراءة'))}
+
+ // Count activity records saved for this school and academic year.
    const activityPlanSources=[
     {formId:'visits',label:'الزيارات',mode:'rows'},
     {formId:'newsletters',label:'النشرات الإرشادية',mode:'values'},
@@ -430,17 +459,34 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
    }
    const generatedRows=[
      ...ANNUAL_SOURCES.filter(source=>!['interviews','school_events'].includes(source.table)).map(source=>makeAnnualRow(totals.get(source.label))),
+ ...annualExtraLabels.map(label=>makeAnnualRow(totals.get(label))),
      ...activityPlanSources.map(source=>makeAnnualRow(activityTotals.get(source.formId))),
      makeAnnualRow(totals.get('الفعاليات')),
      ...Array.from(interviewTotals.values()).map(makeAnnualRow)
    ]
-   // Preserve counselor-entered monthly figures when the annual plan is reopened.
+   const requiredAnnualLabels = [
+        'إرشاد جماعي',
+        'إرشاد فردي - دراسة حالة',
+        'التوجيه الجمعي',
+        'أنشطة تفريغ',
+        'استشارات طلابية'
+    ];
+    requiredAnnualLabels.forEach(label => {
+        const normalize = value => String(value || '').replace(/\s*\(\d+\)\s*$/, '').trim();
+        const exists = generatedRows.some(row => normalize(row['النشاط الاستراتيجي']) === label);
+        if (!exists) {
+            const item = totals.get(label) || {label, total: 0, months: {}};
+            generatedRows.push(makeAnnualRow(item));
+        }
+    });
+
+    // Preserve counselor-entered monthly figures when the annual plan is reopened.
    let savedRows=savedAnnualForm?.rows||[]
    if(!savedAnnualForm){
     try{savedRows=JSON.parse(localStorage.getItem('official-form-annual-plan')||'null')?.rows||[]}catch{}
    }
    const savedByLabel=new Map(savedRows.map(row=>[String(row['النشاط الاستراتيجي']||'').replace(/\s*\(\d+\)\s*$/,''),row]))
-   const rows=generatedRows.map(row=>{
+ const rows=generatedRows.map(row=>{
     const saved=savedByLabel.get(String(row['النشاط الاستراتيجي']||'').replace(/\s*\(\d+\)\s*$/,''))
     if(!saved)return row
     const merged={...row,...saved}

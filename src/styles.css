@@ -4640,3 +4640,30 @@ body{
   font-weight:700 !important;
   line-height:1.4 !important;
 }
+
+/* توحيد حجم عنوان الهدف العام مع عنوان الهدف الخاص في شاشة الإدخال */
+.annual-goals-editor .annual-general-goal-editor .field > span,
+.annual-goals-editor .annual-goal-card > h3 {
+  font-size: 30px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+}
+
+
+/* عناوين الهدف العام والهدف الخاص بمستوى h5 */
+.annual-goals-editor .annual-general-goal-editor .field > span,
+.annual-goals-editor .annual-goal-card > h5 {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  margin: 12px 0 !important;
+}
+
+/* توحيد عناوين الهدف العام والهدف الخاص بمستوى h6 */
+.annual-goals-editor .annual-general-goal-editor .field > span,
+.annual-goals-editor .annual-goal-card > h6 {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  margin: 12px 0 !important;
+}

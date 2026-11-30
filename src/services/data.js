@@ -1573,3 +1573,58 @@ export async function deleteSchoolEvent(eventId) {
   if (error) throw error
 }
 
+
+// مرفقات الاستبيان القبلي والبعدي
+const GROUP_ASSESSMENT_BUCKET = 'group-assessment-attachments'
+
+export async function uploadGroupAssessmentAttachment(file, kind) {
+  const profile = await currentProfile()
+  if (!profile?.id) throw new Error('انتهت جلسة الدخول.')
+  if (!file) throw new Error('يرجى اختيار ملف.')
+  if (!['pre', 'post'].includes(kind)) throw new Error('نوع الاستبيان غير صالح.')
+  if (file.size > 10 * 1024 * 1024) throw new Error('حجم الملف يجب ألا يتجاوز 10 MB.')
+
+  const ext = file.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || ''
+  if (!/^(pdf|doc|docx|xls|xlsx|ppt|pptx|png|jpe?g|webp)$/i.test(ext)) {
+    throw new Error('نوع الملف غير مدعوم. استخدم PDF أو Office أو صورة.')
+  }
+
+  const safeName = file.name.replace(/[^\w.\-\u0600-\u06FF ]/g, '_')
+  const path = `${profile.id}/${kind}/${crypto.randomUUID()}-${safeName}`
+
+  const { error } = await db().storage
+    .from(GROUP_ASSESSMENT_BUCKET)
+    .upload(path, file, {
+      contentType: file.type || 'application/octet-stream',
+      upsert: false
+    })
+
+  if (error) throw error
+
+  return {
+    file_name: file.name,
+    storage_path: path,
+    mime_type: file.type || null,
+    size_bytes: file.size
+  }
+}
+
+export async function openGroupAssessmentAttachment(path) {
+  if (!path) throw new Error('لا يوجد مرفق.')
+  const { data, error } = await db().storage
+    .from(GROUP_ASSESSMENT_BUCKET)
+    .createSignedUrl(path, 600)
+
+  if (error) throw error
+  if (!data?.signedUrl) throw new Error('تعذر فتح المرفق.')
+  window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+}
+
+export async function deleteGroupAssessmentAttachment(path) {
+  if (!path) return
+  const { error } = await db().storage
+    .from(GROUP_ASSESSMENT_BUCKET)
+    .remove([path])
+
+  if (error) throw error
+}

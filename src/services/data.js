@@ -1381,9 +1381,10 @@ export async function deleteParliamentAchievementAttachment(path) {
 
 
 // Focused individual interview files (one file per student per academic year)
-export async function listFocusedInterviewFiles(schoolYearId=''){
+export async function listFocusedInterviewFiles(schoolYearId='', schoolId=''){
   let q=db().from('focused_interview_student_files').select('*, focused_interview_reviews(*)').order('created_at',{ascending:false})
   if(schoolYearId) q=q.eq('school_year_id',schoolYearId)
+  if(schoolId) q=q.eq('school_id',schoolId)
   const {data,error}=await q
   if(error) throw error
   return data||[]

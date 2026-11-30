@@ -12,12 +12,66 @@ export default function FocusedInterviews(){
  useEffect(()=>{if(!transferDirectorateId){setTransferSchools([]);setTransferSchoolId('');return}listSchoolsByDirectorate(transferDirectorateId).then(rows=>setTransferSchools(rows.filter(sc=>sc.id!==profile?.school_id))).catch(e=>setError(e.message||'تعذر تحميل المدارس.'))},[transferDirectorateId,profile?.school_id])
 
  const year=years.find(y=>y.id===yearId)
- const load=async()=>{setLoading(true);setError('');try{const[p,a,st]=await Promise.all([currentProfile(),listActiveAcademicData(),listStudents()]);setProfile(p);setYears(a.years||[]);setStudents(st||[]);const activeYear=a.years?.find(y=>y.is_active)||a.years?.[0];const yid=yearId||activeYear?.id||'';setYearId(yid);setFiles(await listFocusedInterviewFiles(yid))}catch(e){setError(e.message||'تعذر تحميل ملفات المتابعة.')}finally{setLoading(false)}}
+ const load=async()=>{setLoading(true);setError('');try{const[p,a,st]=await Promise.all([currentProfile(),listActiveAcademicData()]);setProfile(p);setYears(a.years||[]);setStudents(await listStudents(p?.school_id));const activeYear=a.years?.find(y=>y.is_active)||a.years?.[0];const yid=yearId||activeYear?.id||'';setYearId(yid);setFiles(await listFocusedInterviewFiles(yid,p?.school_id))}catch(e){setError(e.message||'تعذر تحميل ملفات المتابعة.')}finally{setLoading(false)}}
  useEffect(()=>{load()},[])
- useEffect(()=>{if(yearId)listFocusedInterviewFiles(yearId).then(setFiles).catch(e=>setError(e.message))},[yearId])
+ useEffect(()=>{if(yearId&&profile?.school_id)listFocusedInterviewFiles(yearId,profile.school_id).then(setFiles).catch(e=>setError(e.message))},[yearId,profile?.school_id])
  const matches=useMemo(()=>{const q=query.trim().toLowerCase();if(q.length<2)return[];return students.filter(s=>String(s.full_name||'').toLowerCase().includes(q)||String(s.national_id||'').includes(q)).slice(0,20)},[students,query])
- const register=async()=>{if(!selected||!yearId)return;setSaving(true);setError('');try{const student=selected;const f=await createFocusedInterviewFile({student_id:student.id,school_year_id:yearId,student_name:student.full_name,national_id:student.national_id||'',student_code:student.student_code||'',grade_name:student.grades?.name||'',section_name:student.sections?.name||'',phone:student.phone||student.phone_number||student.mobile||'',status:'open'});setFiles(await listFocusedInterviewFiles(yearId));setActive({...f,focused_interview_reviews:[]});setShowReviewForm(false);setSelected(null);setQuery('')}catch(e){setError(e.message||'تعذر تسجيل الطالب.')}finally{setSaving(false)}}
- const addReview=async()=>{if(!active||!review.topic.trim())return setError('أدخل موضوع المراجعة.');setSaving(true);setError('');try{await addFocusedInterviewReview({file_id:active.id,...review});const updated=await listFocusedInterviewFiles(yearId);setFiles(updated);setActive(updated.find(f=>f.id===active.id)||active);setReview({review_date:new Date().toISOString().slice(0,10),topic:'',notes:'',result:'',recommendations:''});setShowReviewForm(false)}catch(e){setError(e.message||'تعذر إضافة المراجعة.')}finally{setSaving(false)}}
+ const register=async()=>{
+  if(!selected||!yearId)return;
+  setSaving(true);
+  setError('');
+  try{
+   const student=selected;
+   const existing=files.find(f=>String(f.student_id)===String(student.id));
+   if(existing){
+    setActive(existing);
+    setShowReviewForm(false);
+    setSelected(null);
+    setQuery('');
+    return;
+   }
+   const f=await createFocusedInterviewFile({
+    student_id:student.id,
+    school_year_id:yearId,
+    student_name:student.full_name,
+    national_id:student.national_id||'',
+    student_code:student.student_code||'',
+    grade_name:student.grades?.name||'',
+    section_name:student.sections?.name||'',
+    phone:student.phone||student.phone_number||student.mobile||'',
+    status:'open'
+   });
+   setFiles(await listFocusedInterviewFiles(yearId,profile?.school_id));
+   setActive({...f,focused_interview_reviews:[]});
+   setShowReviewForm(false);
+   setSelected(null);
+   setQuery('');
+  }catch(e){
+   if(e.code==='23505'){
+    try{
+     const updated=await listFocusedInterviewFiles(yearId,profile?.school_id);
+     setFiles(updated);
+     const existing=updated.find(f=>String(f.student_id)===String(selected?.id));
+     if(existing){
+      setActive(existing);
+      setShowReviewForm(false);
+      setSelected(null);
+      setQuery('');
+      return;
+     }
+    }catch(refreshError){
+     setError(refreshError.message||'تعذر تحديث ملفات المتابعة.');
+     return;
+    }
+   }
+   setError(e.code==='23505'
+    ? 'هذا الطالب لديه ملف متابعة مسجل مسبقًا في السنة الدراسية الحالية. يمكنك فتح الملف الموجود ومتابعة العمل عليه.'
+    : (e.message||'تعذر تسجيل الطالب.'));
+  }finally{
+   setSaving(false);
+  }
+ }
+ const addReview=async()=>{if(!active||!review.topic.trim())return setError('أدخل موضوع المراجعة.');setSaving(true);setError('');try{await addFocusedInterviewReview({file_id:active.id,...review});const updated=await listFocusedInterviewFiles(yearId,profile?.school_id);setFiles(updated);setActive(updated.find(f=>f.id===active.id)||active);setReview({review_date:new Date().toISOString().slice(0,10),topic:'',notes:'',result:'',recommendations:''});setShowReviewForm(false)}catch(e){setError(e.message||'تعذر إضافة المراجعة.')}finally{setSaving(false)}}
  const submitTransferRequest=async()=>{if(!active||!profile?.school_id||!transferSchoolId)return;setTransferSaving(true);setTransferNotice('');setError('');try{await createStudentTransferRequest({student_id:active.student_id,school_year_id:active.school_year_id,to_school_id:transferSchoolId,from_grade_id:active.grade_id||null,from_section_id:active.section_id||null});setTransferNotice('تم إرسال طلب النقل إلى المدرسة المستقبِلة بنجاح. سيبقى الطالب في مدرسته الحالية حتى قبول الطلب. عند القبول تحدد المدرسة المستقبِلة الصف والشعبة وتصدر رقم متابعة جديدًا مع الاحتفاظ بالملف السابق كاملًا.')}catch(e){setError(e.message||'تعذر إرسال طلب النقل. تأكد من تنفيذ ملف SQL الخاص بطلبات النقل.')}finally{setTransferSaving(false)}}
  const openFile=f=>{setActive(f);setShowReviewForm(false);setShowPreview(false);setError('')}
  return <Page title="نموذج رصد ومتابعة المقابلات الفردية المركزة" sub="ملف مستقل لكل طالب في كل سنة دراسية، مع أرشفة الملفات السابقة للقراءة فقط.">{error&&<ErrorNotice>{error}</ErrorNotice>}<Card><div className="form-grid two"><Select label="السنة الدراسية" value={yearId} onChange={e=>{setYearId(e.target.value);setActive(null);setShowReviewForm(false);setShowPreview(false)}}><option value="">اختر السنة</option>{years.map(y=><option key={y.id} value={y.id}>{yearText(y)}</option>)}</Select><Input label="البحث عن ملف برقم المتابعة أو اسم الطالب" value={query} onChange={e=>setQuery(e.target.value)} placeholder="مثال: 260001 أو اسم الطالب"/></div>{query.trim().length>=2&&<div className="table-wrap"><table className="table"><thead><tr><th>الاسم</th><th>الصف</th><th>الشعبة</th><th>رقم الهوية</th><th>الهاتف</th><th>إجراء</th></tr></thead><tbody>{[...matches,...files.filter(f=>String(f.serial_number||'').includes(query.trim())||String(f.student_name||'').includes(query.trim()))].map((s,i)=>{const f=s.serial_number?s:null;return <tr key={f?.id||s.id}><td>{f?.student_name||s.full_name}</td><td>{f?.grade_name||s.grades?.name||'—'}</td><td>{f?.section_name||s.sections?.name||'—'}</td><td>{f?.national_id||s.national_id||'—'}</td><td>{f?.phone||s.phone||s.phone_number||'—'}</td><td>{f?<Button onClick={()=>openFile(f)}>عرض السجل {f.serial_number}</Button>:<Button onClick={()=>setSelected(s)}>اختيار الطالب</Button>}</td></tr>})}</tbody></table></div>}{selected&&<div className="selected-work-type">الطالب المحدد: <strong>{selected.full_name}</strong> — راجع البيانات ثم سجّله في ملف المتابعة.<Button loading={saving} onClick={register}>تسجيل الطالب وفتح ملف</Button></div>}</Card>

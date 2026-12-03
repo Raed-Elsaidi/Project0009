@@ -508,6 +508,47 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
  const isParentsMeeting=id==='meeting-parents'
  const isSpecialMeeting=isPrincipalMeeting||isTeacherMeeting||isParentsMeeting
  const isDatabaseForm=['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training','guidance-meetings-followup','career-guidance-followup'].includes(id)
+ const meetingDraftKey=`official-form-${id}-draft`
+ const handleGenericFormChange=nextForm=>{
+  setForm(nextForm)
+  if(!isSpecialMeeting||viewingHistorical)return
+  try{localStorage.setItem(meetingDraftKey,JSON.stringify({form:nextForm,recordId:activeMeetingRecordId||null}))}catch(e){console.warn('تعذر حفظ مسودة الاجتماع محليًا',e)}
+ }
+ const createNewPrincipalMeeting=()=>{
+  const now=new Date();const date=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
+  const nextForm={
+   school_year_id:form.school_year_id||'',
+   semester_id:form.semester_id||'',
+   values:{
+    'عدد الحضور':'','التاريخ':date,'اليوم':dayName(date),
+    'موضوع الاجتماع':'','الهدف من الاجتماع':'','نقاط الاجتماع':[''],
+    ...(isTeacherMeeting?{selected_teachers:[]}:{}),
+    ...(isParentsMeeting?{'أولياء الأمور المشاركون':''}:{})
+   },
+   rows:[]
+  }
+  setForm(nextForm)
+  setActiveMeetingRecordId(null)
+  setViewingHistorical(false)
+  setShowMeetingHistory(false)
+  setShowPreview(false)
+  setError('')
+  try{localStorage.setItem(meetingDraftKey,JSON.stringify({form:nextForm,recordId:null}))}catch(e){console.warn('تعذر إنشاء مسودة الاجتماع',e)}
+ }
+ const meetingRecordTopic=record=>{
+  const values=record?.form_data?.values||{}
+  return values['موضوع الاجتماع']||values['الهدف من الاجتماع']||values['أولياء الأمور المشاركون']||'اجتماع محفوظ'
+ }
+ const meetingRecordDate=record=>record?.form_data?.values?.['التاريخ']||record?.created_at||''
+ const openPreviousMeeting=record=>{
+  if(!record)return
+  setForm(record.form_data||initial)
+  setActiveMeetingRecordId(record.id||null)
+  setViewingHistorical(true)
+  setShowMeetingHistory(false)
+  setShowPreview(true)
+  setError('')
+ }
  const save=async()=>{
    if(viewingHistorical){setError('هذا اجتماع سابق للعرض فقط. اضغط «اجتماع جديد» لإدخال اجتماع آخر.');return}
    const formToSave=form?._document_snapshot?form:{...form,_document_snapshot:{
@@ -596,6 +637,27 @@ const confirmDeleteHealthCaseRecord=async()=>{
      <Button variant="secondary" style={{padding:'6px 8px',fontSize:11,minHeight:32,whiteSpace:'nowrap'}} onClick={()=>{setForm(record.form_data||initial);setActiveMeetingRecordId(record.id);setViewingHistorical(true);setShowMeetingHistory(false);setShowPreview(true);setError('')}}><Eye size={12}/> عرض النموذج</Button>
     </div>
    </div>):<div style={{textAlign:'center',padding:24,color:'#81766a'}}>لا توجد لقاءات محفوظة حتى الآن.</div>}
+  </section>}
+  {id==='consultations-monitor'&&<section className="consultations-saved-records" style={{marginTop:22,padding:18,background:'#fffdf8',border:'1px solid #e5d8c5',borderRadius:16,direction:'rtl'}}>
+   <h3 style={{margin:'0 0 14px',color:'#075b57'}}>السجلات المحفوظة — رصد ومتابعة الاستشارات الطلابية ({meetingRecords.length})</h3>
+   {meetingRecords.length?[...meetingRecords].sort((a,b)=>String(databaseRecordDate(b)).localeCompare(String(databaseRecordDate(a)))).map((record,index)=>{
+    const rows=record.form_data?.rows||[];
+    const first=rows[0]||{};
+    const date=first['التاريخ']||first.date||databaseRecordDate(record);
+    const person=first['الطالب/الشخص']||first.person||first.student_name||'طالب/شخص غير محدد';
+    const topic=first['الموضوع']||first.topic||'';
+    return <div key={record.id} style={{display:'flex',gap:10,alignItems:'center',justifyContent:'space-between',padding:'12px 10px',border:'1px solid #e5d8c5',borderRadius:12,marginBottom:8,background:'#fff',flexWrap:'wrap'}}>
+     <div style={{minWidth:0,flex:'1 1 180px'}}>
+      <strong style={{display:'block',color:'#075b57',fontSize:13}}>سجل {index+1} — {person}</strong>
+      <span style={{display:'block',fontSize:11,color:'#786f65',marginTop:4}}>التاريخ: {date?String(date).slice(0,10):'غير محدد'}{topic?` · الموضوع: ${topic}`:''}</span>
+      <span style={{display:'block',fontSize:11,color:'#786f65',marginTop:3}}>عدد البنود: {rows.length}</span>
+     </div>
+     <div style={{display:'flex',gap:6,flexShrink:0}}>
+      <Button style={{padding:'6px 10px',fontSize:11,minHeight:32}} onClick={()=>openDatabaseRecord(record)}><Edit size={12}/> تعديل</Button>
+      <Button variant="secondary" style={{padding:'6px 10px',fontSize:11,minHeight:32}} onClick={()=>{setForm(record.form_data||initial);setActiveMeetingRecordId(record.id);setViewingHistorical(true);setShowPreview(true);setError('')}}><Eye size={12}/> عرض النموذج</Button>
+     </div>
+    </div>
+   }):<div style={{textAlign:'center',padding:24,color:'#81766a'}}>لا توجد استشارات محفوظة حتى الآن.</div>}
   </section>}
   {id==='health-cases'&&<section style={{marginTop:22,padding:18,background:'#fffdf8',border:'1px solid #e5d8c5',borderRadius:16,direction:'rtl'}}>
 <h3 style={{margin:'0 0 14px',color:'#075b57'}}>سجلات الحالات الصحية ({meetingRecords.length})</h3>

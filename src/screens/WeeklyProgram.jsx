@@ -30,7 +30,7 @@ const dayColorClasses=['day-sunday','day-monday','day-tuesday','day-wednesday','
 const periodColorClasses=['period-1','period-2','period-3','period-4','period-5','period-6','period-7'];
 const types=[
  'حصة توجيه جمعي','حصة توجيه مهني',
- 'مقابلة مدير/ة','مقابلة معلم/ة','مقابلة طالب','مقابلة أولياء أمور','مقابلة مؤسسات','مقابلة تدريب خريجي جامعات',
+ 'مقابلة مدير/ة','مقابلة معلم/ة','مقابلة أولياء أمور','مقابلة مؤسسات','مقابلة تدريب خريجي جامعات',
  'اجتماع مدير/ة','اجتماع معلم/ة','اجتماع أولياء أمور',
  'زيارة','نشرة إرشادية','إذاعة','ندوة','ملصق','مجلة حائط','فعاليات',
  'اجتماع برلمان','تدريب برلمان','استشارة طلبة','مقابلة فردية مركزة','دراسة الحالة','ملف ساخن','حالة صحية',
@@ -41,7 +41,6 @@ const routeFor={
  'حصة توجيه مهني':'/official-forms/career-guidance-followup',
  'مقابلة مدير/ة':'/interviews?type=principal',
  'مقابلة معلم/ة':'/interviews?type=teacher',
- 'مقابلة طالب':'/interviews?type=student',
  'مقابلة أولياء أمور':'/interviews?type=parent',
  'مقابلة مؤسسات':'/interviews?type=institution',
  'مقابلة تدريب خريجي جامعات':'/interviews?type=graduates',
@@ -73,7 +72,7 @@ const addDays=(start,n)=>{const d=new Date(`${start}T00:00:00`);d.setDate(d.getD
 const weekStart=(d=new Date())=>{const x=new Date(d);x.setHours(0,0,0,0);const day=x.getDay();x.setDate(x.getDate()-(day===0?0:day));return iso(x)};
 const formatAcademicYear=y=>{if(!y)return '';const name=String(y.name||'').trim();if(/^\d{4}\/\d{4}$/.test(name))return name;const start=y.start_date?new Date(`${y.start_date}T00:00:00`).getFullYear():null;const end=y.end_date?new Date(`${y.end_date}T00:00:00`).getFullYear():null;return start&&end?`${start}/${end}`:name};
 const formatSemester=s=>{if(!s)return '';const t=String(s.type||'').toUpperCase();if(t.includes('FIRST')||t.includes('1')||String(s.name||'').includes('الأول')||String(s.name||'').includes('الاول'))return 'الأول';if(t.includes('SECOND')||t.includes('2')||String(s.name||'').includes('الثاني')||String(s.name||'').includes('الثاني'))return 'الثاني';return s.name||''};
-const studentRelatedTypes=new Set(['حصة توجيه جمعي','حصة توجيه مهني','مقابلة طالب','مقابلة أولياء أمور','استشارة طلبة','مقابلة فردية مركزة','ارشاد فردي','ارشاد جماعي']);
+const studentRelatedTypes=new Set(['حصة توجيه جمعي','حصة توجيه مهني','مقابلة أولياء أمور','استشارة طلبة','مقابلة فردية مركزة','ارشاد فردي','ارشاد جماعي']);
 const emptyForm={day_date:'',period:periods[0],start_time:periodTimes[periods[0]].start,end_time:periodTimes[periods[0]].end,activity_type:'حصة توجيه جمعي',topic:'',objectives:'',notes:'',status:'PLANNED',grade_id:'',section_id:'',section_name:''};
 const academicContextForDate=(date,years=[],semesters=[])=>{
  const target=new Date(`${date}T00:00:00`);

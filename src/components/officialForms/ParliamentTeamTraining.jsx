@@ -7,11 +7,11 @@ import{uploadParliamentAchievementAttachment,openParliamentAchievementAttachment
 const ordinal=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر','الثالث عشر','الرابع عشر','الخامس عشر','السادس عشر','السابع عشر','الثامن عشر','التاسع عشر','العشرون']
 
 const fields=[
+'موضوع التدريب',
 'الهدف العام',
 'الأهداف الإجرائية',
 'الفعاليات والأنشطة التدريبية',
 'سير التدريب',
-'الخاتمة والتدريب',
 'الخاتمة والتقييم',
 'الخلاصة والمخرجات'
 ]
@@ -29,6 +29,11 @@ export default function ParliamentTeamTraining({profile,academic,form,onChange,o
  useEffect(()=>{
   const next={...values}
   let changed=false
+  if(Object.prototype.hasOwnProperty.call(next,'الخاتمة والتدريب') && !Object.prototype.hasOwnProperty.call(next,'موضوع التدريب')){
+   next['موضوع التدريب']=next['الخاتمة والتدريب']
+   delete next['الخاتمة والتدريب']
+   changed=true
+  }
   if(!next.counselor_name&&counselorName){next.counselor_name=counselorName;changed=true}
   if(!next.manager_name&&managerName){next.manager_name=managerName;changed=true}
   if(changed)onChange({...form,values:next})

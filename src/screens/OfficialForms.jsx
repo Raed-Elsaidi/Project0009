@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState}from'react'
 import{useParams,useLocation,useNavigate}from'react-router-dom'
 import{Page,Card,Button,ErrorNotice}from'../components/UI'
 import{Maximize2,Printer,Save,X,Plus,History,Eye,Trash2,Edit}from'lucide-react'
-import{currentProfile,listActiveAcademicData,requireSemesterReportClient,listSchoolsByDirectorate,listStudents,listParliamentStudents,getSchoolManagerName}from'../services/data'
+import{currentProfile,listActiveAcademicData,requireSemesterReportClient,listSchoolsByDirectorate,listStudents,listConsultationStudents,listParliamentStudents,getSchoolManagerName}from'../services/data'
 import{listOfficialFormRecords,saveOfficialFormRecord,deleteOfficialFormRecord,listSchoolTeachers}from'../services/officialFormsApi'
 import MeetingFollowupEntry,{createMeetingRow}from'../components/officialForms/MeetingFollowupEntry'
 import MeetingFollowupPreview from'../components/officialForms/MeetingFollowupPreview'
@@ -145,7 +145,7 @@ setViewingHistorical(false)
 return()=>{alive=false}
 },[id,profile?.school_id])
 
-useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-members','parliament-team-training'].includes(id)||!profile?.school_id){setStudents([]);return}try{const rows=id==='parliament-members'?await listParliamentStudents(profile.school_id):await listStudents(profile.school_id);if(alive)setStudents(rows||[])}catch(e){if(alive)setError(e.message||'تعذر تحميل قائمة الطلاب.')}})();return()=>{alive=false}},[id,profile?.school_id])
+useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-members','parliament-team-training'].includes(id)||!profile?.school_id){setStudents([]);return}try{const rows=id==='parliament-members'?await listParliamentStudents(profile.school_id):id==='consultations-monitor'?await listConsultationStudents(profile.school_id):await listStudents(profile.school_id);if(alive)setStudents(rows||[])}catch(e){if(alive)setError(e.message||'تعذر تحميل قائمة الطلاب.')}})();return()=>{alive=false}},[id,profile?.school_id])
  useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}try{const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id);if(alive)setMeetingRecords(records||[])}catch(e){if(alive)setError(e.message||'تعذر تحميل السجلات المحفوظة.')}})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
  useEffect(()=>{
   if(!['guidance-meetings-followup','career-guidance-followup'].includes(id)||!profile?.id||!profile?.school_id||!form.school_year_id)return
@@ -590,17 +590,34 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
  const sortedMeetingRecords=[...meetingRecords].sort((a,b)=>String(databaseRecordDate(b)).localeCompare(String(databaseRecordDate(a))))
  const databaseRecordTitle=record=>{const v=record?.form_data?.values||{};const r=record?.form_data?.rows?.[0]||{};return v['اللقاء']||v['عنوان اللقاء']||v['اسم الطالب']||v['الطالب']||r['الطالب/الشخص']||r['رمز الطالب']||v['موضوع الاستشارة']||'سجل محفوظ'}
  const openDatabaseRecord=record=>{setForm(record.form_data||initial);setActiveMeetingRecordId(record.id);setViewingHistorical(false);setShowMeetingHistory(false);setShowPreview(false);setError('')}
+ const addConsultationForStudent=record=>{
+  const data=record?.form_data||{};
+  const values={...(data.values||{})};
+  const oldRows=Array.isArray(data.rows)?data.rows:[];
+  const first=oldRows[0]||{};
+  values.student_id=values.student_id||first.student_id||'';
+  values['الطالب/الشخص']=values['الطالب/الشخص']||first['الطالب/الشخص']||first.person||first.student_name||'';
+  const d=new Date();
+  const today=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  setForm({...data,values,rows:[...oldRows,{'التاريخ':today}]});
+  setActiveMeetingRecordId(record.id);
+  setViewingHistorical(false);
+  setShowMeetingHistory(false);
+  setShowPreview(false);
+  setError('');
+ }
+
 const deleteHealthCaseRecord=record=>setDeleteTarget(record);
 const confirmDeleteHealthCaseRecord=async()=>{
   const record=deleteTarget;
   if(!record)return;
   try{
     await deleteOfficialFormRecord(record.id);
-    const records=await listOfficialFormRecords(['health-cases'],form.school_year_id||'',form.semester_id||'',profile?.school_id||'');
+    const records=await listOfficialFormRecords([id==='consultations-monitor'?'consultations-monitor':'health-cases'],form.school_year_id||'',form.semester_id||'',profile?.school_id||'');
     setMeetingRecords(records);
     if(activeMeetingRecordId===record.id){setActiveMeetingRecordId(null);setForm({...initial,school_year_id:form.school_year_id,semester_id:form.semester_id});}
     setDeleteTarget(null);
-    setNotice('تم حذف سجل الحالة الصحية بنجاح.');
+    setNotice(id==='consultations-monitor'?'تم حذف سجل الطالب واستشاراته بنجاح.':'تم حذف سجل الحالة الصحية بنجاح.');
   }catch(e){setDeleteTarget(null);setError(e.message||'تعذر حذف السجل.');}
 }
  const createNewDatabaseRecord=()=>{setForm({...initial,school_year_id:form.school_year_id,semester_id:form.semester_id});setActiveMeetingRecordId(null);setViewingHistorical(false);setShowMeetingHistory(false);setShowPreview(false);setError('')}
@@ -614,7 +631,7 @@ const confirmDeleteHealthCaseRecord=async()=>{
 <div style={{width:'min(430px,100%)',background:'#fffdf8',border:'1px solid #e5d8c5',borderRadius:22,padding:'28px 22px',boxShadow:'0 22px 70px rgba(0,0,0,.3)',textAlign:'center',direction:'rtl'}}>
 <div style={{width:58,height:58,borderRadius:'50%',background:'#fbe9e5',color:'#b42318',display:'grid',placeItems:'center',margin:'0 auto 14px'}}><Trash2 size={27}/></div>
 <h3 style={{margin:'0 0 12px',color:'#075b57'}}>تأكيد حذف السجل</h3>
-<p style={{margin:'0 0 24px',color:'#655f55',lineHeight:1.8}}>هل أنت متأكد من حذف سجل الحالة الصحية لهذا الطالب؟ لا يمكن التراجع عن هذه العملية.</p>
+<p style={{margin:'0 0 24px',color:'#655f55',lineHeight:1.8}}>{id==='consultations-monitor'?'هل أنت متأكد من حذف سجل هذا الطالب وجميع استشاراته؟ لا يمكن التراجع عن هذه العملية.':'هل أنت متأكد من حذف سجل الحالة الصحية لهذا الطالب؟ لا يمكن التراجع عن هذه العملية.'}</p>
 <div style={{display:'flex',gap:10,justifyContent:'center'}}>
 <Button onClick={confirmDeleteHealthCaseRecord} style={{background:'#b42318',borderColor:'#b42318'}}>تأكيد الحذف</Button>
 <Button variant="secondary" onClick={()=>setDeleteTarget(null)}>إلغاء</Button>
@@ -641,20 +658,24 @@ const confirmDeleteHealthCaseRecord=async()=>{
   {id==='consultations-monitor'&&<section className="consultations-saved-records" style={{marginTop:22,padding:18,background:'#fffdf8',border:'1px solid #e5d8c5',borderRadius:16,direction:'rtl'}}>
    <h3 style={{margin:'0 0 14px',color:'#075b57'}}>السجلات المحفوظة — رصد ومتابعة الاستشارات الطلابية ({meetingRecords.length})</h3>
    {meetingRecords.length?[...meetingRecords].sort((a,b)=>String(databaseRecordDate(b)).localeCompare(String(databaseRecordDate(a)))).map((record,index)=>{
-    const rows=record.form_data?.rows||[];
+    const data=record.form_data||{};
+    const values=data.values||{};
+    const rows=Array.isArray(data.rows)?data.rows:[];
     const first=rows[0]||{};
-    const date=first['التاريخ']||first.date||databaseRecordDate(record);
-    const person=first['الطالب/الشخص']||first.person||first.student_name||'طالب/شخص غير محدد';
-    const topic=first['الموضوع']||first.topic||'';
-    return <div key={record.id} style={{display:'flex',gap:10,alignItems:'center',justifyContent:'space-between',padding:'12px 10px',border:'1px solid #e5d8c5',borderRadius:12,marginBottom:8,background:'#fff',flexWrap:'wrap'}}>
-     <div style={{minWidth:0,flex:'1 1 180px'}}>
-      <strong style={{display:'block',color:'#075b57',fontSize:13}}>سجل {index+1} — {person}</strong>
-      <span style={{display:'block',fontSize:11,color:'#786f65',marginTop:4}}>التاريخ: {date?String(date).slice(0,10):'غير محدد'}{topic?` · الموضوع: ${topic}`:''}</span>
-      <span style={{display:'block',fontSize:11,color:'#786f65',marginTop:3}}>عدد البنود: {rows.length}</span>
+    const person=values['الطالب/الشخص']||first['الطالب/الشخص']||first.person||first.student_name||'طالب غير محدد';
+    const topics=rows.map(r=>r['الموضوع']||r.topic).filter(Boolean);
+    const date=rows.length?(rows[rows.length-1]['التاريخ']||databaseRecordDate(record)):databaseRecordDate(record);
+    return <div key={record.id} style={{display:'flex',flexDirection:'row',flexWrap:'nowrap',gap:6,alignItems:'center',justifyContent:'space-between',padding:'10px 7px',border:'1px solid #e5d8c5',borderRadius:12,marginBottom:8,background:'#fff'}}>
+     <div style={{minWidth:0,flex:'1 1 0'}}>
+      <strong style={{display:'block',color:'#075b57',fontSize:13}}>الطالب: {person}</strong>
+      <span style={{display:'block',fontSize:11,color:'#786f65',marginTop:4}}>آخر تاريخ: {date?String(date).slice(0,10):'غير محدد'}</span>
+      <span style={{display:'block',fontSize:11,color:'#786f65',marginTop:3}}>عدد الاستشارات: {rows.length}</span>
+      {topics.length>0&&<span style={{display:'block',fontSize:11,color:'#786f65',marginTop:3}}>المواضيع: {topics.join('، ')}</span>}
      </div>
-     <div style={{display:'flex',gap:6,flexShrink:0}}>
-      <Button style={{padding:'6px 10px',fontSize:11,minHeight:32}} onClick={()=>openDatabaseRecord(record)}><Edit size={12}/> تعديل</Button>
-      <Button variant="secondary" style={{padding:'6px 10px',fontSize:11,minHeight:32}} onClick={()=>{setForm(record.form_data||initial);setActiveMeetingRecordId(record.id);setViewingHistorical(true);setShowPreview(true);setError('')}}><Eye size={12}/> عرض النموذج</Button>
+     <div style={{display:'flex',flexDirection:'row',flexWrap:'nowrap',gap:4,flexShrink:0}}>
+      <Button style={{padding:'5px 7px',fontSize:10,minHeight:29,whiteSpace:'nowrap'}} onClick={()=>addConsultationForStudent(record)}><Plus size={12}/> إضافة سجل</Button>
+      <Button variant="secondary" style={{padding:'5px 7px',fontSize:10,minHeight:29,whiteSpace:'nowrap'}} onClick={()=>openDatabaseRecord(record)}><Edit size={12}/> تعديل</Button>
+      <Button variant="secondary" style={{padding:'5px 7px',fontSize:10,minHeight:29,whiteSpace:'nowrap',color:'#b42318'}} onClick={()=>deleteHealthCaseRecord(record)}><Trash2 size={12}/> حذف</Button>
      </div>
     </div>
    }):<div style={{textAlign:'center',padding:24,color:'#81766a'}}>لا توجد استشارات محفوظة حتى الآن.</div>}

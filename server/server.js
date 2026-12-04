@@ -573,7 +573,7 @@ app.delete('/api/official-forms', async (req, res) => {
     const { data, error } = await db.from('official_form_records')
       .delete()
       .eq('id', recordId)
-      .eq('form_id', 'health-cases')
+      .in('form_id', ['health-cases', 'consultations-monitor'])
       .eq('counselor_id', profile.id)
       .select('id')
       .maybeSingle();

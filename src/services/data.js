@@ -184,6 +184,17 @@ export async function listStudents(schoolId=null) {
 }
 
 
+export async function listConsultationStudents(schoolId){
+  if(!schoolId) return []
+  const {data,error}=await db().from('students')
+    .select('*, grades(id,name), sections(id,name), school_years(id,name)')
+    .eq('school_id',schoolId)
+    .order('full_name')
+  if(error) throw error
+  return data||[]
+}
+
+
 export async function listParliamentStudents(schoolId){
   if(!schoolId) return []
   const {data,error}=await db().from('students')

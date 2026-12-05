@@ -1,8 +1,8 @@
 import React,{useEffect,useMemo,useState} from 'react'
 import {Page,Card,Button,ErrorNotice,Input,Select} from '../UI'
-import {currentProfile,listActiveAcademicData,requireSemesterReportClient,uploadGroupAssessmentAttachment,openGroupAssessmentAttachment,deleteGroupAssessmentAttachment} from '../../services/data'
+import {currentProfile,listActiveAcademicData,requireSemesterReportClient,uploadGroupAssessmentAttachment,openGroupAssessmentAttachment,deleteGroupAssessmentAttachment,getGroupAssessmentAttachmentUrl} from '../../services/data'
 import {listOfficialFormRecords,saveOfficialFormRecord} from '../../services/officialFormsApi'
-import {Save,RefreshCw,Eye,Printer,X,Paperclip} from 'lucide-react'
+import {Save,RefreshCw,Eye,Printer,X,Paperclip,Trash2} from 'lucide-react'
 import OfficialDocumentHeader from './OfficialDocumentHeader'
 import '../../styles/group-guidance-theme.css'
 
@@ -19,6 +19,7 @@ export default function GroupAssessment(){
  const [tab,setTab]=useState('pre'),[questionCount,setQuestionCount]=useState(10),[answers,setAnswers]=useState({pre:{},post:{}})
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[showPreview,setShowPreview]=useState(false)
  const [recordId,setRecordId]=useState(null),[groupAttachments,setGroupAttachments]=useState({}),[pendingDelete,setPendingDelete]=useState([]),[uploading,setUploading]=useState(false)
+ const [attachmentUrl,setAttachmentUrl]=useState('')
  const db=requireSemesterReportClient
  useEffect(()=>{(async()=>{try{
   const [p,a]=await Promise.all([currentProfile(),listActiveAcademicData()]);setProfile(p);setAcademic(a||{years:[],semesters:[]})
@@ -35,6 +36,16 @@ export default function GroupAssessment(){
   setGroups(g.data||[]);setMembers(m.data||[]);setStudents(s.data||[]);if(g.data?.[0])setGroupId(g.data[0].id)
  }catch(e){setError(e.message||'تعذر تحميل بيانات الاستبيان.')}finally{setLoading(false)}})()},[])
  useEffect(()=>{if(!profile?.id||!yearId)return;let alive=true;(async()=>{try{const rows=await listOfficialFormRecords(['group-session-details'],yearId,semesterId);const row=rows.find(x=>x.form_id==='group-session-details');const saved=row?.form_data;if(alive){setRecordId(row?.id||null);setAnswers(saved?.answers||{pre:{},post:{}});setQuestionCount(saved?.questionCount||10);setGroupAttachments(saved?.groupAttachments||{});setPendingDelete([])}}catch(e){if(alive)setError(e.message||'تعذر تحميل الاستبيانات المحفوظة.')}})();return()=>{alive=false}},[profile?.id,yearId,semesterId])
+ const currentAttachment=groupAttachments[groupId]?.[tab]
+ useEffect(()=>{
+  let alive=true
+  setAttachmentUrl('')
+  if(!showPreview||!currentAttachment?.storage_path)return
+  getGroupAssessmentAttachmentUrl(currentAttachment.storage_path)
+   .then(url=>{if(alive)setAttachmentUrl(url)})
+   .catch(e=>{if(alive)setError(e.message||'تعذر تحميل المرفق في النموذج الرسمي.')})
+  return()=>{alive=false}
+ },[showPreview,currentAttachment?.storage_path])
  const group=groups.find(g=>g.id===groupId)
  const groupStudents=useMemo(()=>{const ids=new Set(members.filter(m=>m.group_id===groupId).map(m=>m.student_id));return students.filter(s=>ids.has(s.id))},[members,students,groupId])
  const qCount=Math.max(1,Math.min(100,Number(questionCount)||1))
@@ -49,6 +60,18 @@ export default function GroupAssessment(){
     setNotice('تم رفع الملف. اضغط حفظ الاستبيان لتثبيت المرفق.')
   }catch(e){setError(e.message||'تعذر رفع الملف.')}
   finally{setUploading(false)}
+}
+const removeCurrentAttachment=()=>{
+  const attachment=groupAttachments[groupId]?.[tab]
+  if(!attachment)return
+  if(attachment.storage_path)setPendingDelete(prev=>[...prev,attachment.storage_path])
+  setGroupAttachments(prev=>{
+    const next={...prev,[groupId]:{...(prev[groupId]||{})}}
+    delete next[groupId][tab]
+    return next
+  })
+  setAttachmentUrl('')
+  setNotice('تمت إزالة المرفق من الاستبيان. اضغط حفظ الاستبيان لتأكيد الحذف.')
 }
 const save=async()=>{
   if(!profile)return
@@ -95,9 +118,10 @@ const save=async()=>{
         <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.webp" disabled={uploading} onChange={e=>{handleAttachmentUpload(e.target.files?.[0]);e.target.value=''}} style={{display:'none'}}/>
        </label>
       </div>
-      {groupAttachments[groupId]?.[tab]&&<div style={{marginTop:12}}>
+      {groupAttachments[groupId]?.[tab]&&<div style={{marginTop:12,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
        <span>{groupAttachments[groupId][tab].file_name}</span>
        <Button variant="secondary" onClick={()=>openGroupAssessmentAttachment(groupAttachments[groupId][tab].storage_path).catch(e=>setError(e.message||'تعذر فتح المرفق.'))}>فتح المرفق</Button>
+       <Button variant="secondary" onClick={removeCurrentAttachment}><Trash2 size={15}/> حذف المرفق</Button>
       </div>}
       <small style={{display:'block',marginTop:8,color:'#777'}}>ارفع الملف ثم اضغط حفظ الاستبيان.</small>
      </div>}
@@ -105,7 +129,16 @@ const save=async()=>{
     </div>
     {groupId&&groupStudents.length>0?<div style={{overflowX:'auto',border:'1px solid #ded6c8',borderRadius:12}}><table style={{borderCollapse:'separate',borderSpacing:0,width:'100%',minWidth:Math.max(660,190+qCount*42)}}><colgroup><col style={{width:190}}/>{Array.from({length:qCount},(_,i)=><col key={i} style={{width:42}}/>)}</colgroup><thead><tr><th style={{position:'sticky',right:0,zIndex:2,background:group?.color||'#0f766e',color:'#fff',padding:10,minWidth:190,width:190}}>اسم الطالب</th>{Array.from({length:qCount},(_,i)=><th key={i} style={{background:group?.color||'#0f766e',color:'#fff',padding:6,minWidth:38,width:42}}>{i+1}</th>)}</tr></thead><tbody>{groupStudents.map((s,i)=><tr key={s.id}><td style={{position:'sticky',right:0,background:'#fffdf8',borderBottom:'1px solid #eee',padding:9,fontWeight:600,minWidth:190,width:190}}>{studentFirstLast(s.full_name)}</td>{Array.from({length:qCount},(_,q)=><td key={q} style={{borderBottom:'1px solid #eee',padding:3}}><input aria-label={`${studentFirstLast(s.full_name)} السؤال ${q+1}`} value={answers[tab]?.[groupId]?.[s.id]?.[q+1]??''} onChange={e=>updateCell(s.id,q+1,e.target.value)} style={{width:'100%',minWidth:34,border:'1px solid #d8d0c2',borderRadius:8,padding:'9px 6px',textAlign:'center',background:'#fff'}}/></td>)}</tr>)}</tbody></table></div>:<div style={{textAlign:'center',padding:28,color:'#777'}}>{groupId?'لا يوجد طلاب مضافون لهذه المجموعة بعد.':'اختر مجموعة لعرض أسمائها.'}</div>}
    </Card>
-   {showPreview&&<div className="group-guidance-official-preview"><div className="group-guidance-preview-actions"><Button variant="secondary" onClick={()=>window.print()}><Printer size={16}/> طباعة / PDF</Button><Button variant="secondary" onClick={()=>setShowPreview(false)}><X size={16}/> إغلاق</Button></div><div className="group-guidance-paper"><OfficialDocumentHeader profile={profile}/><h2>{tab==='pre'?'الاستبيان القبلي':'الاستبيان البعدي'}</h2><p>السنة الدراسية: {academic.years.find(y=>y.id===yearId)?.name||'—'} · المجموعة: {group?.name||'—'}</p><table className="group-assessment-preview-table"><colgroup><col style={{width:'28%'}}/>{Array.from({length:qCount},(_,i)=><col key={i} style={{width:`${72/qCount}%`}}/>)}</colgroup><thead><tr><th>اسم الطالب</th>{Array.from({length:qCount},(_,i)=><th key={i}>{i+1}</th>)}</tr></thead><tbody>{groupStudents.map(st=><tr key={st.id}><td>{studentFirstLast(st.full_name)}</td>{Array.from({length:qCount},(_,i)=><td key={i}>{answers[tab]?.[groupId]?.[st.id]?.[i+1]||' '}</td>)}</tr>)}</tbody></table></div></div>}
+   {showPreview&&<div className="group-guidance-official-preview"><div className="group-guidance-preview-actions"><Button variant="secondary" onClick={()=>window.print()}><Printer size={16}/> طباعة / PDF</Button><Button variant="secondary" onClick={()=>setShowPreview(false)}><X size={16}/> إغلاق</Button></div><div className="group-guidance-paper"><OfficialDocumentHeader profile={profile}/><h2>{tab==='pre'?'الاستبيان القبلي':'الاستبيان البعدي'}</h2><p>السنة الدراسية: {academic.years.find(y=>y.id===yearId)?.name||'—'} · المجموعة: {group?.name||'—'}</p>
+      <table className="group-assessment-preview-table"><colgroup><col style={{width:'28%'}}/>{Array.from({length:qCount},(_,i)=><col key={i} style={{width:`${72/qCount}%`}}/>)}</colgroup><thead><tr><th>اسم الطالب</th>{Array.from({length:qCount},(_,i)=><th key={i}>{i+1}</th>)}</tr></thead><tbody>{groupStudents.map(st=><tr key={st.id}><td>{studentFirstLast(st.full_name)}</td>{Array.from({length:qCount},(_,i)=><td key={i}>{answers[tab]?.[groupId]?.[st.id]?.[i+1]||' '}</td>)}</tr>)}</tbody></table>
+      {currentAttachment&&attachmentUrl&&<div className="group-assessment-print-attachment" style={{margin:'16px 0',textAlign:'center'}}>
+       <h3>مرفق الاستبيان {tab==='pre'?'القبلي':'البعدي'}</h3>
+       {String(currentAttachment.mime_type||'').startsWith('image/')?
+        <img src={attachmentUrl} alt={currentAttachment.file_name} style={{maxWidth:'100%',maxHeight:650,objectFit:'contain'}}/>:
+        String(currentAttachment.file_name||'').toLowerCase().endsWith('.pdf')?
+         <iframe src={attachmentUrl} title={currentAttachment.file_name} style={{width:'100%',height:650,border:'1px solid #ddd'}}/>:
+         <a href={attachmentUrl} target="_blank" rel="noreferrer">{currentAttachment.file_name} — فتح المرفق</a>}
+      </div>}</div></div>}
   </>}
  </div>
 }

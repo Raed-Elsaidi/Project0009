@@ -1631,6 +1631,17 @@ export async function openGroupAssessmentAttachment(path) {
   window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
 }
 
+export async function getGroupAssessmentAttachmentUrl(path) {
+  if (!path) throw new Error('لا يوجد مرفق.')
+  const { data, error } = await db().storage
+    .from(GROUP_ASSESSMENT_BUCKET)
+    .createSignedUrl(path, 3600)
+
+  if (error) throw error
+  if (!data?.signedUrl) throw new Error('تعذر إنشاء رابط عرض المرفق.')
+  return data.signedUrl
+}
+
 export async function deleteGroupAssessmentAttachment(path) {
   if (!path) return
   const { error } = await db().storage

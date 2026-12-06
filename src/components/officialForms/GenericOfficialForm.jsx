@@ -1,3 +1,4 @@
+import {listOfficialFormRecords} from '../../services/officialFormsApi'
 import React,{useEffect,useMemo,useState}from'react'
 import{Button}from'../UI'
 import OfficialDocumentHeader from './OfficialDocumentHeader'
@@ -206,7 +207,29 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
         }))
         if(missing.length)onChange({...form,rows:[...current,...missing]})
     },[config?.annualPlan,form.rows])
- React.useEffect(()=>{if(!isParliamentMeeting)return;try{const saved=JSON.parse(localStorage.getItem('official-form-parliament-members')||'null');setParliamentMembers((saved?.rows||[]).filter(r=>r?.name||r?.full_name).map(r=>({id:r.student_id||r.id||r.name,name:r.name||r.full_name})).filter((r,i,a)=>a.findIndex(x=>String(x.id)===String(r.id))===i))}catch{setParliamentMembers([])}},[isParliamentMeeting])
+ React.useEffect(()=>{
+  if(!isParliamentMeeting||!profile?.school_id){setParliamentMembers([]);return}
+  let alive=true
+  ;(async()=>{
+   try{
+    const records=await listOfficialFormRecords(['parliament-members'],'','',profile.school_id)
+    if(!alive)return
+    const record=[...(records||[])].sort((a,b)=>String(b.updated_at||b.created_at||'').localeCompare(String(a.updated_at||a.created_at||'')))[0]
+    const savedRows=record?.form_data?.rows||[]
+    const members=savedRows
+     .filter(r=>r?.student_id||r?.name||r?.full_name||r?.['اسم الطالب'])
+     .map(r=>({
+      id:r.student_id||r.id||r.name||r.full_name||r['اسم الطالب'],
+      name:r.name||r.full_name||r['اسم الطالب']
+     }))
+     .filter((r,i,a)=>a.findIndex(x=>String(x.id)===String(r.id))===i)
+    setParliamentMembers(members)
+   }catch(e){
+    if(alive){setParliamentMembers([]);console.error('تعذر تحميل أعضاء البرلمان من قاعدة البيانات:',e)}
+   }
+  })()
+  return()=>{alive=false}
+ },[isParliamentMeeting,profile?.school_id])
  React.useEffect(()=>{if(!isParliamentMeeting)return;const current=form.rows||[];if(!current.length){onChange({...form,rows:[newRow()]});return}let changed=false;const normalized=current.map(r=>{const date=r['التاريخ']||'';const day=r['اليوم']||dayNameForDate(date);if(r['اليوم']!==day){changed=true;return {...r,'اليوم':day}}return r});if(changed)onChange({...form,rows:normalized})},[isParliamentMeeting,form.rows])
  React.useEffect(()=>{if(!notice)return;const timer=window.setTimeout(()=>setNotice(null),2000);return()=>window.clearTimeout(timer)},[notice])
  React.useEffect(()=>{

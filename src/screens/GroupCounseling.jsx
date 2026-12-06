@@ -72,7 +72,7 @@ function GroupMembersManager(){
   try{const {error:e}=await db().from('group_counseling_groups').delete().eq('id',selectedGroup);if(e)throw e;setSelectedGroup('');await load();setNotice('تم حذف المجموعة.')}catch(e){setError(e.message||'تعذر حذف المجموعة.')}finally{setSaving(false)}
  }
  return <div className="group-guidance-theme"><Page title="أسماء طلاب المجموعة الإرشادية" sub="إنشاء المجموعات الإرشادية وإضافة طلاب المدرسة إليها وإدارة عضويتها.">
-  <div className="group-guidance-top-actions"><Button variant="secondary" onClick={()=>navigate('/official-forms/group-counseling-plan')}><Eye size={16}/> عرض النموذج الرسمي</Button></div>
+  <div className="group-guidance-top-actions"><Button variant="secondary" onClick={()=>navigate('/official-forms/group-counseling-plan?preview=1')}><Eye size={16}/> عرض النموذج الرسمي</Button></div>
   {error&&<ErrorNotice>{error}</ErrorNotice>}{notice&&<div style={{background:'#e8f5ef',color:'#17634f',padding:12,borderRadius:10,marginBottom:12}}>{notice}</div>}
   {loading?<Card><div className="loading">جارٍ تحميل المجموعات والطلاب...</div></Card>:<>
    <Card>
@@ -90,7 +90,11 @@ function GroupMembersManager(){
     <Card>
      <div style={{display:'flex',justifyContent:'space-between',gap:10,alignItems:'center',flexWrap:'wrap',marginBottom:14}}>
       <div><h2 style={{margin:'0 0 5px',color:activeGroup.color||'#0f766e'}}>{activeGroup.name}</h2><span style={{color:'#777',fontSize:13}}>عدد أعضاء المجموعة: {groupMembers.length}</span></div>
-      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><Button variant="secondary" onClick={renameGroup}>تعديل الاسم</Button><Button variant="secondary" onClick={deleteGroup}><Trash2 size={15}/> حذف المجموعة</Button></div>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+       <Button onClick={()=>navigate('/official-forms/group-counseling-plan?entry=1')}><Plus size={16}/> إضافة اللقاءات</Button>
+       <Button variant="secondary" onClick={renameGroup}>تعديل الاسم</Button>
+       <Button variant="secondary" onClick={deleteGroup}><Trash2 size={15}/> حذف المجموعة</Button>
+      </div>
      </div>
      <h3 style={{margin:'12px 0'}}>أعضاء المجموعة</h3>
      {groupMembers.length?<div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse'}}><thead><tr style={{background:'#f7f5f0'}}>{['اسم الطالب','الصف','الشعبة','إجراء'].map(x=><th key={x} style={{padding:10,textAlign:'right'}}>{x}</th>)}</tr></thead><tbody>{groupMembers.map(s=><tr key={s.id} style={{borderBottom:'1px solid #eee'}}><td style={{padding:10}}>{studentFirstLast(s.full_name)}</td><td style={{padding:10}}>{s.grades?.name||'—'}</td><td style={{padding:10}}>{s.sections?.name||'—'}</td><td style={{padding:10}}><Button variant="secondary" onClick={()=>removeMember(s.id)} disabled={saving}><Trash2 size={15}/> إزالة</Button></td></tr>)}</tbody></table></div>:<div style={{padding:18,textAlign:'center',color:'#777'}}>لم تتم إضافة طلاب لهذه المجموعة بعد.</div>}

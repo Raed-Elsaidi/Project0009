@@ -164,3 +164,101 @@
 .group-assessment-theme .group-assessment-preview-table th,
 .group-assessment-theme .group-assessment-preview-table td { padding:5px 3px !important; font-size:9px !important; }
 .group-assessment-theme .group-assessment-preview-table tbody td:first-child { font-size:10px !important; font-weight:700; }
+
+/* Official header sizing for Group Counseling Plan preview */
+.group-guidance-plan .group-guidance-paper .unified-official-header {
+  grid-template-columns: 1fr 72px 1fr !important;
+  gap: 12px !important;
+  align-items: center !important;
+  padding: 2px 4px 0 !important;
+}
+
+.group-guidance-plan .group-guidance-paper .official-ministry-logo {
+  width: 64px !important;
+  height: 70px !important;
+  object-fit: contain !important;
+}
+
+.group-guidance-plan .group-guidance-paper .official-doc-side strong {
+  font-size: 15px !important;
+  line-height: 1.45 !important;
+}
+
+.group-guidance-plan .group-guidance-paper .official-doc-side span {
+  font-size: 9px !important;
+  line-height: 1.5 !important;
+}
+
+.group-guidance-plan .group-guidance-paper .official-header-school-info {
+  font-size: 10px !important;
+  line-height: 1.65 !important;
+  margin-top: 5px !important;
+}
+
+.group-guidance-plan .group-guidance-paper .official-header-school-info > div + div {
+  font-size: 11px !important;
+}
+
+.group-guidance-plan .group-guidance-paper .unified-official-rule {
+  border-top: 1.5px solid #222 !important;
+  margin: 9px 0 15px !important;
+}
+
+@media (max-width: 640px) {
+  .group-guidance-plan .group-guidance-paper .unified-official-header {
+    grid-template-columns: 1fr 48px 1fr !important;
+    gap: 7px !important;
+  }
+
+  .group-guidance-plan .group-guidance-paper .official-ministry-logo {
+    width: 44px !important;
+    height: 50px !important;
+  }
+
+  .group-guidance-plan .group-guidance-paper .official-doc-side strong {
+    font-size: 10px !important;
+  }
+
+  .group-guidance-plan .group-guidance-paper .official-doc-side span {
+    font-size: 7px !important;
+  }
+
+  .group-guidance-plan .group-guidance-paper .official-header-school-info {
+    font-size: 8px !important;
+  }
+
+  .group-guidance-plan .group-guidance-paper .official-header-school-info > div + div {
+    font-size: 9px !important;
+  }
+}
+
+
+/* Tight spacing between official header and school information */
+.group-counseling-plan .group-guidance-paper .official-document-header {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.group-counseling-plan .group-guidance-paper .official-header-school-info {
+  margin-top: 0 !important;
+  line-height: 1.45 !important;
+}
+
+.group-counseling-plan .group-guidance-paper .unified-official-rule {
+  margin-top: 5px !important;
+}
+
+/* Tight spacing between official header and school information */
+.group-counseling-plan .group-guidance-paper .official-document-header {
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.group-counseling-plan .group-guidance-paper .official-header-school-info {
+  margin-top: 0 !important;
+  line-height: 1.45 !important;
+}
+
+.group-counseling-plan .group-guidance-paper .unified-official-rule {
+  margin-top: 5px !important;
+}

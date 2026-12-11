@@ -6,6 +6,12 @@ import OfficialDocumentHeader from'../components/officialForms/OfficialDocumentH
 import{Plus,History,Eye,Printer,Save,X}from'lucide-react'
 import{useNavigate,useSearchParams}from'react-router-dom'
 
+const semesterForDate=(date,semesters,yearId)=>{
+ const month=Number(String(date||'').split('-')[1]);
+ const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':'';
+ if(!type)return '';
+ return semesters.find(x=>String(x.type||'').toUpperCase()===type&&String(x.school_year_id)===String(yearId))?.id||'';
+};
 const pad=n=>String(n).padStart(2,'0')
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
@@ -86,7 +92,7 @@ export default function ParentInterviews(){
      }catch{}
      if(weeklyStartTime)next.interview_time=weeklyStartTime
      next.school_year_id=activeYear?.id||''
-     next.semester_id=activeSemester?.id||''
+     next.semester_id=semesterForDate(next.interview_date,a.semesters||[],next.school_year_id)||next.semester_id||activeSemester?.id||''
     }
     if(alive){
      setForm(next)
@@ -236,7 +242,13 @@ export default function ParentInterviews(){
     <h2>{historical?'بيانات مقابلة محفوظة':'بيانات مقابلة جديدة'}</h2>
     <div className="form-grid two">
      <Input label="السنة الدراسية" value={yearName} disabled/>
-     <Input label="الفصل الدراسي" value={semesterName} disabled/>
+     {historical
+  ? <Input label="الفصل الدراسي" value={semesterName} disabled/>
+  : <Select label="الفصل الدراسي" value={form.semester_id||''} onChange={e=>setForm(prev=>({...prev,semester_id:e.target.value}))}>
+      <option value="">اختر الفصل</option>
+      {academic.semesters.filter(s=>!form.school_year_id||String(s.school_year_id)===String(form.school_year_id)).map(s=><option key={s.id} value={s.id}>{semesterLabel(s)}</option>)}
+    </Select>
+}
      <div style={{position:'relative'}}>
       <Input label="ابحث عن الطالب" placeholder="اكتب جزءًا من اسم الطالب..." value={studentSearch} disabled={historical} onChange={e=>{const value=e.target.value;setStudentSearch(value);setForm(prev=>({...prev,student_id:''}))}}/>
       {!historical&&studentSearch.trim()&&!selectedStudent&&<div style={{position:'absolute',zIndex:20,top:'100%',right:0,left:0,maxHeight:220,overflowY:'auto',background:'#fff',border:'1px solid #ddd',borderRadius:10,boxShadow:'0 5px 16px rgba(0,0,0,.10)'}}>
@@ -245,7 +257,7 @@ export default function ParentInterviews(){
       {selectedStudent&&<div style={{fontSize:13,color:'#16804a',marginTop:6}}>الطالب المحدد: {selectedStudent.full_name}</div>}
      </div>
      <Input label="اسم ولي الأمر" value={form.parent_name||''} disabled={historical} onChange={e=>setForm({...form,parent_name:e.target.value})}/>
-     <Input label="التاريخ" type="date" value={form.interview_date||''} disabled={historical} onChange={e=>setForm({...form,interview_date:e.target.value})}/>
+     <Input label="التاريخ" type="date" value={form.interview_date||''} disabled={historical} onChange={e=>setForm(prev=>({...prev,interview_date:e.target.value,semester_id:semesterForDate(e.target.value,academic.semesters,prev.school_year_id)||prev.semester_id}))}/>
      <Input label="ساعة المقابلة" type="time" value={form.interview_time||''} disabled={historical} onChange={e=>setForm({...form,interview_time:e.target.value})}/>
       <LessonTimeSelect label="الحصة / ساعة اللقاء" value={form.interview_time||''} disabled={historical} onChange={value=>setForm({...form,interview_time:value})}/>
      <Input label="اليوم" value={dayName(form.interview_date)} disabled/>

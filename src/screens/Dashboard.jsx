@@ -7,9 +7,33 @@ const semesterLabel=s=>{const t=`${s?.type||''} ${s?.name||''}`.toUpperCase();re
 const yearLabel=y=>y?.name||''
 export default function Dashboard(){
  const[stats,setStats]=useState({students:0,cases:0,hotCases:0,activities:0}),[profile,setProfile]=useState(null),[program,setProgram]=useState(null),[academic,setAcademic]=useState({years:[],semesters:[]}),[yearId,setYearId]=useState(''),[semesterId,setSemesterId]=useState(''),[error,setError]=useState('')
- const load=async()=>{try{const[a,pr]=await Promise.all([listActiveAcademicData(),currentProfile()]);setAcademic(a);setProfile(pr);setYearId(y=>y||a.years?.find(x=>x.is_active)?.id||a.years?.[0]?.id||'');setSemesterId(s=>s||a.semesters?.find(x=>x.type==='FIRST')?.id||a.semesters?.[0]?.id||'')}catch(e){setError(e.message||'تعذر تحميل الملخص.')}}
- useEffect(()=>{load()},[])
- useEffect(()=>{if(!yearId)return;const s=academic.semesters?.find(x=>x.id===semesterId&&x.school_year_id===yearId);if(!s)setSemesterId(academic.semesters?.find(x=>x.school_year_id===yearId&&x.type==='FIRST')?.id||'')},[yearId,academic.semesters,semesterId])
+ const load=async()=>{
+ try{
+  const[a,pr]=await Promise.all([listActiveAcademicData(),currentProfile()]);
+  setAcademic(a);setProfile(pr);
+  const selectedYear=a.years?.find(x=>x.is_active)||a.years?.[0];
+  const month=new Date().getMonth()+1;
+  const preferredType=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':'';
+  const preferredSemester=preferredType
+   ? a.semesters?.find(x=>String(x.school_year_id)===String(selectedYear?.id)&&String(x.type||'').toUpperCase().includes(preferredType))
+   : null;
+  setYearId(y=>y||selectedYear?.id||'');
+  setSemesterId(s=>s||preferredSemester?.id||'');
+ }catch(e){setError(e.message||'تعذر تحميل الملخص.')}
+};
+useEffect(()=>{load()},[])
+ useEffect(()=>{
+ if(!yearId)return;
+ const matches=academic.semesters?.filter(x=>String(x.school_year_id)===String(yearId))||[];
+ const current=matches.find(x=>String(x.id)===String(semesterId));
+ if(current)return;
+ const month=new Date().getMonth()+1;
+ const preferredType=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':'';
+ const preferred=preferredType
+  ? matches.find(x=>String(x.type||'').toUpperCase().includes(preferredType))
+  : null;
+ setSemesterId(preferred?.id||'');
+},[yearId,academic.semesters,semesterId])
  useEffect(()=>{if(!yearId||!semesterId)return;(async()=>{try{const[s,p]=await Promise.all([dashboardStats(yearId,semesterId),listWeeklyPrograms()]);setStats(s);setProgram(p.find(x=>x.school_year_id===yearId&&x.semester_id===semesterId)||null)}catch(e){setError(e.message||'تعذر تحميل الملخص.')}})()},[yearId,semesterId])
  return <Page title={`أهلًا بك، المرشد التربوي ${profile?.full_name||''} 🌿`} sub={`${profile?.directorates?.name||'المديرية غير محددة'} • ${profile?.schools?.name||'المدرسة غير محددة'} • ملخص أعمالك حسب السنة والفصل`} actions={<Button variant="secondary" onClick={load}><RefreshCw size={16}/> تحديث</Button>}>
   {error&&<ErrorNotice>{error}</ErrorNotice>}

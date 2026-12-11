@@ -10,6 +10,12 @@ const TYPES=[
  {value:'PSYCHOLOGICAL',label:'نفسية'},
  {value:'OTHER',label:'أخرى'}
 ];
+const semesterForDate=(date,semesters,yearId)=>{
+ const month=Number(String(date||'').split('-')[1]);
+ const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':'';
+ if(!type)return '';
+ return semesters.find(x=>String(x.type||'').toUpperCase()===type&&String(x.school_year_id)===String(yearId))?.id||'';
+};
 const emptyForm={student_id:'',school_year_id:'',semester_id:'',consultation_date:new Date().toISOString().slice(0,10),grade_id:'',section_id:'',type:'EDUCATIONAL',topic:'',notes:'',result:''};
 
 export default function Consultations(){
@@ -37,7 +43,12 @@ export default function Consultations(){
    ]);
    setProfile(p);setAcademic(a||{years:[],semesters:[],grades:[]});
    setStudents(s||[]);setRecords(r||[]);
-   setForm(v=>({...v,school_year_id:v.school_year_id||a?.years?.find(x=>x.is_active)?.id||a?.years?.[0]?.id||'',semester_id:v.semester_id||a?.semesters?.find(x=>x.is_active)?.id||a?.semesters?.[0]?.id||''}));
+   setForm(v=>{
+     const year=v.school_year_id||a?.years?.find(x=>x.is_active)?.id||a?.years?.[0]?.id||'';
+     const automatic=semesterForDate(v.consultation_date,a?.semesters||[],year);
+     const current=a?.semesters?.find(x=>String(x.id)===String(v.semester_id)&&String(x.school_year_id)===String(year));
+     return {...v,school_year_id:year,semester_id:current?.id||automatic||''};
+   });
   }catch(e){setError(e.message||'تعذر تحميل الاستشارات.');}
   finally{setLoading(false);}
  };
@@ -71,7 +82,7 @@ export default function Consultations(){
 
  const reset=()=>{
   setEditing(null);
-  setForm({...emptyForm,school_year_id:form.school_year_id,semester_id:form.semester_id});
+  setForm({...emptyForm,school_year_id:form.school_year_id,semester_id:semesterForDate(emptyForm.consultation_date,academic.semesters,form.school_year_id)||form.semester_id});
   setStudentSearch('');
   setError('');
  };
@@ -138,7 +149,7 @@ export default function Consultations(){
      </div>}
      {selectedStudent&&<small style={{color:'#087568'}}>تم اختيار: {selectedStudent.full_name}</small>}
     </div>
-    <Input label="تاريخ الاستشارة" type="date" value={form.consultation_date||''} onChange={e=>setForm(v=>({...v,consultation_date:e.target.value}))}/>
+    <Input label="تاريخ الاستشارة" type="date" value={form.consultation_date||''} onChange={e=>setForm(v=>({...v,consultation_date:e.target.value,semester_id:semesterForDate(e.target.value,academic.semesters,v.school_year_id)||v.semester_id}))}/>
     <Select label="السنة الدراسية" value={form.school_year_id||''} onChange={e=>setForm(v=>({...v,school_year_id:e.target.value}))}>
      <option value="">اختر السنة الدراسية</option>
      {academic.years.map(y=><option key={y.id} value={y.id}>{y.name}</option>)}

@@ -12,6 +12,12 @@ const dayName=d=>d?weekdays[new Date(`${d}T12:00:00`).getDay()]:''
 const dateLabel=d=>d?new Date(`${d}T12:00:00`).toLocaleDateString('en-GB'):'—'
 const yearLabel=y=>y?.name||((y?.start_date&&y?.end_date)?`${new Date(y.start_date).getFullYear()}/${new Date(y.end_date).getFullYear()}`:'')
 const semesterLabel=s=>s?.name||s?.type||''
+const semesterForDate=(date,semesters,yearId)=>{
+ const month=Number(String(date||'').split('-')[1])
+ const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':''
+ if(!type)return ''
+ return semesters.find(x=>String(x.type||'').toUpperCase()===type&&String(x.school_year_id)===String(yearId))?.id||''
+}
 
 export default function PrincipalInterviews(){
  const nav=useNavigate()
@@ -64,7 +70,7 @@ const weeklyStartTime=params.get('start_time')||''
      const end=x.end_date?new Date(`${String(x.end_date).slice(0,10)}T23:59:59`):null
      return (!start||now>=start)&&(!end||now<=end)
     })||yearSemesters.find(x=>x.is_active)||yearSemesters[0]
-    let next={person:managerName,interview_date:weeklyDate,interview_time:'',topic:'',notes:'',result:'',school_year_id:activeYear?.id||'',semester_id:activeSemester?.id||''}
+    let next={person:managerName,interview_date:weeklyDate,interview_time:'',topic:'',notes:'',result:'',school_year_id:params.get('year_id')||activeYear?.id||'',semester_id:params.get('semester_id')||semesterForDate(weeklyDate,a.semesters||[],params.get('year_id')||activeYear?.id)||activeSemester?.id||''}
     if(recordId){
      const r=await getInterviewRecord(recordId)
      next={...next,...r}
@@ -76,8 +82,8 @@ const weeklyStartTime=params.get('start_time')||''
      }catch{}
      // السنة والفصل النشطان من إعدادات النظام لهما الأولوية على المسودة القديمة
      if(weeklyStartTime)next.interview_time=weeklyStartTime
-     next.school_year_id=activeYear?.id||''
-     next.semester_id=activeSemester?.id||''
+     next.school_year_id=params.get('year_id')||activeYear?.id||''
+     next.semester_id=params.get('semester_id')||semesterForDate(next.interview_date,a.semesters||[],next.school_year_id)||activeSemester?.id||''
     }
     if(alive)setForm(next)
     await refresh()
@@ -98,7 +104,7 @@ const weeklyStartTime=params.get('start_time')||''
  const sorted=useMemo(()=>[...records].sort((a,b)=>String(b.interview_date||'').localeCompare(String(a.interview_date||''))),[records])
 
  const newInterview=()=>{
-  setForm({person:'',interview_date:weeklyDate,interview_time:weeklyStartTime,topic:'',notes:'',result:'',school_year_id:form.school_year_id||'',semester_id:form.semester_id||''})
+  setForm(prev=>({person:'',interview_date:weeklyDate,interview_time:weeklyStartTime,topic:'',notes:'',result:'',school_year_id:prev.school_year_id||'',semester_id:semesterForDate(weeklyDate,academic.semesters||[],prev.school_year_id)||prev.semester_id||''}))
   setActiveId(null);setHistorical(false);setPreview(false);setHistoryOpen(false);setError('')
  }
 
@@ -147,10 +153,14 @@ const weeklyStartTime=params.get('start_time')||''
     {historical&&<div className="official-auto-note">أنت تعرض مقابلة سابقة — العرض للقراءة فقط.</div>}
     <h2>{historical?'بيانات مقابلة محفوظة':'بيانات مقابلة جديدة'}</h2>
     <div className="form-grid two">
-     <Input label="السنة الدراسية" value={yearName} disabled/>
-     <Input label="الفصل الدراسي" value={semesterName} disabled/>
+      {historical
+      ? <Input label="السنة الدراسية" value={yearName} disabled/>
+      : <label className="field"><span>السنة الدراسية</span><select value={form.school_year_id||''} onChange={e=>{const id=e.target.value;const nextSemester=semesterForDate(form.interview_date,academic.semesters||[],id)||academic.semesters.find(x=>String(x.school_year_id)===String(id)&&x.is_active)?.id||'';setForm(prev=>({...prev,school_year_id:id,semester_id:nextSemester}))}}><option value="">اختر السنة</option>{academic.years?.map(y=><option key={y.id} value={y.id}>{y.name||yearLabel(y)}</option>)}</select></label>}
+     {historical
+      ? <Input label="الفصل الدراسي" value={semesterName} disabled/>
+      : <label className="field"><span>الفصل الدراسي</span><select value={form.semester_id||''} onChange={e=>setForm(prev=>({...prev,semester_id:e.target.value}))}><option value="">اختر الفصل</option>{academic.semesters?.filter(x=>String(x.school_year_id)===String(form.school_year_id)).map(x=><option key={x.id} value={x.id}>{semesterLabel(x)}</option>)}</select></label>}
      <Input label="اسم المدير/ة الذي تمت مقابلته" value={historical?(form.person||''):principalName} disabled readOnly/>
-     <Input label="التاريخ" type="date" value={form.interview_date||''} disabled={historical} onChange={e=>setForm({...form,interview_date:e.target.value})}/>
+     <Input label="التاريخ" type="date" value={form.interview_date||''} disabled={historical} onChange={e=>setForm(prev=>({...prev,interview_date:e.target.value,semester_id:semesterForDate(e.target.value,academic.semesters||[],prev.school_year_id)||prev.semester_id}))}/>
      <Input label="ساعة اللقاء" type="time" value={form.interview_time||''} disabled={historical} onChange={e=>setForm({...form,interview_time:e.target.value})}/>
      <Input label="اليوم" value={dayName(form.interview_date)} disabled/>
      <Input label="موضوع المقابلة" value={form.topic||''} disabled={historical} onChange={e=>setForm({...form,topic:e.target.value})}/>

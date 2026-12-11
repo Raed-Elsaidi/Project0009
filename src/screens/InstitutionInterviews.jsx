@@ -5,6 +5,12 @@ import OfficialDocumentHeader from'../components/officialForms/OfficialDocumentH
 import{Plus,History,Eye,Printer,Save,X}from'lucide-react'
 import{useNavigate,useSearchParams}from'react-router-dom'
 
+const semesterForDate=(date,semesters,yearId)=>{
+ const month=Number(String(date||'').split('-')[1]);
+ const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':'';
+ if(!type)return '';
+ return semesters.find(x=>String(x.type||'').toUpperCase()===type&&String(x.school_year_id)===String(yearId))?.id||'';
+};
 const pad=n=>String(n).padStart(2,'0')
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`}
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت']
@@ -84,7 +90,7 @@ export default function InstitutionInterviews(){
      }catch{}
      if(weeklyStartTime)next.interview_time=weeklyStartTime
      next.school_year_id=activeYear?.id||''
-     next.semester_id=activeSemester?.id||''
+     next.semester_id=semesterForDate(next.interview_date,a.semesters||[],next.school_year_id)||next.semester_id||activeSemester?.id||''
     }
     if(alive)setForm(next)
     await refresh()
@@ -228,10 +234,16 @@ export default function InstitutionInterviews(){
     <h2>{historical?'بيانات مقابلة محفوظة':'بيانات مقابلة جديدة'}</h2>
     <div className="form-grid two">
      <Input label="السنة الدراسية" value={yearName} disabled/>
-     <Input label="الفصل الدراسي" value={semesterName} disabled/>
+     {historical
+  ? <Input label="الفصل الدراسي" value={semesterName} disabled/>
+  : <Select label="الفصل الدراسي" value={form.semester_id||''} onChange={e=>setForm(prev=>({...prev,semester_id:e.target.value}))}>
+      <option value="">اختر الفصل</option>
+      {academic.semesters.filter(s=>!form.school_year_id||String(s.school_year_id)===String(form.school_year_id)).map(s=><option key={s.id} value={s.id}>{semesterLabel(s)}</option>)}
+    </Select>
+}
      <Input label="اسم الشخص" value={form.contact_person||''} disabled={historical} onChange={e=>setForm({...form,contact_person:e.target.value})}/>
      <Input label="اسم المؤسسة" value={form.institution_name||''} disabled={historical} onChange={e=>setForm({...form,institution_name:e.target.value})}/>
-     <Input label="التاريخ" type="date" value={form.interview_date||''} disabled={historical} onChange={e=>setForm({...form,interview_date:e.target.value})}/>
+     <Input label="التاريخ" type="date" value={form.interview_date||''} disabled={historical} onChange={e=>setForm(prev=>({...prev,interview_date:e.target.value,semester_id:semesterForDate(e.target.value,academic.semesters,prev.school_year_id)||prev.semester_id}))}/>
      <Input label="ساعة المقابلة" type="time" value={form.interview_time||''} disabled={historical} onChange={e=>setForm({...form,interview_time:e.target.value})}/>
      <Input label="اليوم" value={dayName(form.interview_date)} disabled/>
      <Input label="موضوع المقابلة" value={form.topic||''} disabled={historical} onChange={e=>setForm({...form,topic:e.target.value})}/>

@@ -4,6 +4,12 @@ import {Page,Card,Input,Textarea,Select,Button,Empty,ErrorNotice} from '../compo
 import OfficialDocumentHeader from '../components/officialForms/OfficialDocumentHeader'
 import {currentProfile,listStudents,listActiveAcademicData,listRecords,createOwnedRecord,updateRecord} from '../services/data'
 
+const semesterForMonth=(month,semesters,yearId)=>{
+ const m=Number(month);
+ const type=m>=8&&m<=12?'FIRST':m>=1&&m<=6?'SECOND':'';
+ if(!type)return '';
+ return semesters.find(x=>String(x.type||'').toUpperCase()===type&&String(x.school_year_id)===String(yearId))?.id||'';
+};
 const empty={student_id:'',school_year_id:'',semester_id:'',month:String(new Date().getMonth()+1),lateness_count:'',reason:'',notes:''}
 const months=Array.from({length:12},(_,i)=>String(i+1))
 const fieldStyle={width:'100%',padding:'11px 12px',border:'1px solid #d8dee8',borderRadius:10,background:'#fff',font:'inherit',color:'#172033'}
@@ -14,8 +20,16 @@ export default function Lateness(){
  const [form,setForm]=useState(empty),[editing,setEditing]=useState(null),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [studentSearch,setStudentSearch]=useState('')
  const [showIndividual,setShowIndividual]=useState(false),[showRepeated,setShowRepeated]=useState(false),[viewRecord,setViewRecord]=useState(null)
- const set=(k,v)=>setForm(f=>({...f,[k]:v}))
- const load=async()=>{setLoading(true);setError('');try{const p=await currentProfile();if(!p)throw new Error('تعذر تحديد حساب المستخدم الحالي.');const [st,ac,rs]=await Promise.all([listStudents(p.school_id),listActiveAcademicData(p.school_id),listRecords('lateness_records','*','created_at')]);setProfile(p);setStudents(st);setAcademic(ac);setRecords(rs);setForm(f=>({...f,school_year_id:f.school_year_id||ac.years?.find(y=>y.is_active)?.id||ac.years?.[0]?.id||'',semester_id:f.semester_id||ac.semesters?.find(x=>x.is_active)?.id||ac.semesters?.[0]?.id||''}))}catch(e){setError(e.message||'تعذر تحميل بيانات التأخر.')}finally{setLoading(false)}}
+ const set=(k,v)=>setForm(f=>({
+ ...f,
+ [k]:v,
+ ...(k==='month'?{semester_id:semesterForMonth(v,academic.semesters,f.school_year_id)||f.semester_id}:{})
+}))
+ const load=async()=>{setLoading(true);setError('');try{const p=await currentProfile();if(!p)throw new Error('تعذر تحديد حساب المستخدم الحالي.');const [st,ac,rs]=await Promise.all([listStudents(p.school_id),listActiveAcademicData(p.school_id),listRecords('lateness_records','*','created_at')]);setProfile(p);setStudents(st);setAcademic(ac);setRecords(rs);setForm(f=>{
+ const year=f.school_year_id||ac.years?.find(y=>y.is_active)?.id||ac.years?.[0]?.id||'';
+ const automatic=semesterForMonth(f.month,ac.semesters||[],year);
+ return {...f,school_year_id:year,semester_id:f.semester_id||automatic||ac.semesters?.find(x=>x.is_active)?.id||ac.semesters?.[0]?.id||''};
+})}catch(e){setError(e.message||'تعذر تحميل بيانات التأخر.')}finally{setLoading(false)}}
  useEffect(()=>{load()},[])
  const selectedStudent=students.find(s=>String(s.id)===String(form.student_id))
  const schoolStudentIds=useMemo(()=>new Set(students.map(s=>String(s.id))),[students])
@@ -25,7 +39,12 @@ export default function Lateness(){
  const yearName=id=>academic.years?.find(x=>String(x.id)===String(id))?.name||'—'
  const semesterName=id=>academic.semesters?.find(x=>String(x.id)===String(id))?.name||'—'
  const studentName=id=>{const s=students.find(x=>String(x.id)===String(id));return s?.full_name||'—'}
- const reset=()=>{setEditing(null);setStudentSearch('');setForm({...empty,school_year_id:form.school_year_id,semester_id:form.semester_id,month:String(new Date().getMonth()+1)})}
+ const reset=()=>{
+ setEditing(null);
+ setStudentSearch('');
+ const month=String(new Date().getMonth()+1);
+ setForm({...empty,school_year_id:form.school_year_id,semester_id:semesterForMonth(month,academic.semesters,form.school_year_id)||form.semester_id,month});
+}
  const save=async()=>{setSaving(true);setError('');setNotice('');try{const count=Number(form.lateness_count);const month=Number(form.month);if(!form.student_id||!form.school_year_id||!form.semester_id)throw new Error('يرجى اختيار الطالب والعام الدراسي والفصل الدراسي.');if(!Number.isInteger(count)||count<1)throw new Error('أدخل عدد مرات تأخر صحيحاً لا يقل عن مرة واحدة.');if(!Number.isInteger(month)||month<1||month>12)throw new Error('يرجى اختيار شهر صحيح.');if(!schoolStudentIds.has(String(form.student_id)))throw new Error('الطالب المحدد لا يتبع المدرسة الحالية.');const payload={student_id:form.student_id,school_year_id:form.school_year_id,semester_id:form.semester_id,month,lateness_count:count,reason:form.reason.trim(),notes:form.notes.trim()};if(editing)await updateRecord('lateness_records',editing,payload);else await createOwnedRecord('lateness_records',payload,{school:false});await load();reset();setNotice('تم حفظ سجل التأخر بنجاح.')}catch(e){setError(e.message||'تعذر حفظ سجل التأخر.')}finally{setSaving(false)}}
  const edit=r=>{setEditing(r.id);setStudentSearch(studentName(r.student_id));setForm({student_id:r.student_id||'',school_year_id:r.school_year_id||'',semester_id:r.semester_id||'',month:String(r.month||''),lateness_count:String(r.lateness_count||''),reason:r.reason||'',notes:r.notes||''});window.scrollTo({top:0,behavior:'smooth'})}
  const repeatedStudents=useMemo(()=>{

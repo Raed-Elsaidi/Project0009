@@ -20,7 +20,17 @@ const toIsoValue=value=>{
 export default function Notes(){
  const[notes,setNotes]=useState([]),[academic,setAcademic]=useState({years:[],semesters:[]}),[form,setForm]=useState({...empty,school_year_id:'',semester_id:''}),[editing,setEditing]=useState(null),[q,setQ]=useState(''),[filter,setFilter]=useState('ALL'),[loading,setLoading]=useState(false)
  const load=()=>listNotes().then(setNotes).catch(()=>{})
- useEffect(()=>{Promise.all([load(),listActiveAcademicData()]).then(([,a])=>{setAcademic(a);setForm(f=>({...f,school_year_id:f.school_year_id||a.years?.find(x=>x.is_active)?.id||a.years?.[0]?.id||'',semester_id:f.semester_id||a.semesters?.find(x=>x.school_year_id===(f.school_year_id||a.years?.find(x=>x.is_active)?.id)&&x.type==='FIRST')?.id||''}))})},[])
+ useEffect(()=>{Promise.all([load(),listActiveAcademicData()]).then(([,a])=>{
+ setAcademic(a);
+ setForm(f=>{
+  const yearId=f.school_year_id||a.years?.find(x=>x.is_active)?.id||a.years?.[0]?.id||'';
+  const month=new Date().getMonth()+1;
+  const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':'';
+  const current=a.semesters?.find(x=>String(x.id)===String(f.semester_id)&&String(x.school_year_id)===String(yearId));
+  const preferred=type?a.semesters?.find(x=>String(x.school_year_id)===String(yearId)&&String(x.type||'').toUpperCase().includes(type)):null;
+  return {...f,school_year_id:yearId,semester_id:current?.id||preferred?.id||''};
+ });
+})},[])
  const visible=useMemo(()=>notes.filter(n=>{const text=((n.title||'')+' '+(n.content||'')).toLowerCase();const okq=text.includes(q.toLowerCase());const ok=filter==='ALL'||(filter==='PINNED'&&n.is_pinned)||(filter==='TODO'&&!n.completed)||(filter==='DONE'&&n.completed);return okq&&ok}).sort((a,b)=>(Number(b.is_pinned)-Number(a.is_pinned))||new Date(b.created_at)-new Date(a.created_at)),[notes,q,filter])
  const submit=async()=>{
   if(!form.content.trim()&&!form.title.trim())return

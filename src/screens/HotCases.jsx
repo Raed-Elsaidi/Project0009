@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useMemo,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {Page,Card,Button,ErrorNotice} from '../components/UI'
 import {Plus,ClipboardList,BellRing,School,Building2,Eye,Save,FilePlus2} from 'lucide-react'
-import {currentProfile,listActiveAcademicData,listStudents} from '../services/data'
+import {currentProfile,listActiveAcademicData,listConsultationStudents} from '../services/data'
 import {listOfficialFormRecords,saveOfficialFormRecord} from '../services/officialFormsApi'
 
 const HOT_CASE_FORMS=[
@@ -20,32 +20,48 @@ const fieldList=[
  ['المشكلة','textarea'],['تصنيف الحالة','text'],['جهة تحويل الحالة','text'],['الإجراءات/المتابعة','textarea'],['ملاحظات','textarea']
 ]
 const dateToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+const semesterForDate=(date,semesters,yearId)=>{
+ const month=Number(String(date||'').split('-')[1])
+ const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':''
+ if(!type)return ''
+ return semesters.find(x=>String(x.type||'').toUpperCase()===type&&String(x.school_year_id)===String(yearId))?.id||''
+}
 const recordValues=record=>record?.form_data?.values||EMPTY_VALUES
 
 export default function HotCases(){
  const navigate=useNavigate()
  const [profile,setProfile]=useState(null),[academic,setAcademic]=useState({years:[],semesters:[]}),[students,setStudents]=useState([]),[studentSearch,setStudentSearch]=useState(''),[studentMatches,setStudentMatches]=useState([])
  const [records,setRecords]=useState([]),[selectedId,setSelectedId]=useState('')
+ const [selectedYearId,setSelectedYearId]=useState(''),[selectedSemesterId,setSelectedSemesterId]=useState('')
  const [values,setValues]=useState({...EMPTY_VALUES,'تاريخ':dateToday()})
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
 
  const selectedRecord=useMemo(()=>records.find(r=>String(r.id)===String(selectedId))||null,[records,selectedId])
- const selectedYear=useMemo(()=>academic.years?.find(y=>y.is_active)||academic.years?.[0]||null,[academic.years])
- const selectedSemester=useMemo(()=>academic.semesters?.find(x=>x.school_year_id===selectedYear?.id)||academic.semesters?.[0]||null,[academic.semesters,selectedYear])
+ const selectedYear=useMemo(()=>academic.years?.find(y=>String(y.id)===String(selectedYearId))||academic.years?.find(y=>y.is_active)||academic.years?.[0]||null,[academic.years,selectedYearId])
+ const selectedSemester=useMemo(()=>academic.semesters?.find(x=>String(x.id)===String(selectedSemesterId))||null,[academic.semesters,selectedSemesterId])
 
  const load=useCallback(async(preferredId='')=>{
   setLoading(true);setError('')
   try{
    const [p,a]=await Promise.all([currentProfile(),listActiveAcademicData()])
-   const studentRows=await listStudents(p?.school_id||null)
+   const studentRows=await listConsultationStudents(p?.school_id||null)
    setProfile(p);setAcademic(a||{years:[],semesters:[]});setStudents(studentRows||[])
    const year=(a?.years||[]).find(y=>y.is_active)||(a?.years||[])[0]
-   const list=await listOfficialFormRecords(['hot-case-record'],year?.id||'')
+   const list=await listOfficialFormRecords(
+    ['hot-case-record'],
+    year?.id||'',
+    '',
+    p?.school_id||''
+   )
    setRecords(list)
    const wanted=preferredId||selectedId
    const current=list.find(r=>String(r.id)===String(wanted))||list[0]||null
    setSelectedId(current?.id||'')
    const nextValues=current?{...EMPTY_VALUES,...recordValues(current)}:{...EMPTY_VALUES,'تاريخ':dateToday()}
+   const yearId=current?.school_year_id||current?.form_data?.school_year_id||year?.id||''
+   const semesterId=current?.semester_id||current?.form_data?.semester_id||''
+   setSelectedYearId(String(yearId))
+   setSelectedSemesterId(String(semesterId||semesterForDate(nextValues['تاريخ'],a?.semesters||[],yearId)||''))
    setValues(nextValues);setStudentSearch(nextValues['اسم الطالب']||'');setStudentMatches([])
   }catch(e){setError(e.message||'تعذر تحميل سجلات الملف الساخن.')}
   finally{setLoading(false)}
@@ -55,6 +71,9 @@ export default function HotCases(){
 
  const startNew=()=>{
   setSelectedId('')
+  const year=academic.years?.find(y=>y.is_active)||academic.years?.[0]
+  setSelectedYearId(String(year?.id||''))
+  setSelectedSemesterId(semesterForDate(dateToday(),academic.semesters||[],year?.id)||'')
   setValues({...EMPTY_VALUES,'تاريخ':dateToday()})
   setStudentSearch('');setStudentMatches([])
   setNotice('تم فتح سجل جديد. أدخل بيانات الحالة ثم احفظها.')
@@ -65,10 +84,21 @@ export default function HotCases(){
   const item=records.find(r=>String(r.id)===String(id))
   setSelectedId(id)
   const nextValues=item?{...EMPTY_VALUES,...recordValues(item)}:{...EMPTY_VALUES,'تاريخ':dateToday()}
-  setValues(nextValues);setStudentSearch(nextValues['اسم الطالب']||'');setStudentMatches([])
+  setValues(nextValues)
+  const yearId=item?.school_year_id||item?.form_data?.school_year_id||selectedYearId
+  const semesterId=item?.semester_id||item?.form_data?.semester_id||''
+  setSelectedYearId(String(yearId||''))
+  setSelectedSemesterId(String(semesterId||semesterForDate(nextValues['تاريخ'],academic.semesters||[],yearId)||''))
+  setStudentSearch(nextValues['اسم الطالب']||'');setStudentMatches([])
   setNotice('')
  }
- const set=(name,value)=>setValues(prev=>({...prev,[name]:value}))
+ const set=(name,value)=>{
+  setValues(prev=>({...prev,[name]:value}))
+  if(name==='تاريخ'){
+   const nextSemester=semesterForDate(value,academic.semesters||[],selectedYearId)
+   if(nextSemester)setSelectedSemesterId(nextSemester)
+  }
+ }
  const searchStudent=value=>{setStudentSearch(value);setValues(prev=>({...prev,student_id:'','اسم الطالب':value,'رمز الطالب':'','الصف':'','الشعبة':''}));const q=value.trim().toLocaleLowerCase('ar');setStudentMatches(q.length<2?[]:students.filter(st=>String(st.full_name||'').toLocaleLowerCase('ar').includes(q)).slice(0,8))}
  const chooseStudent=student=>{setValues(prev=>({...prev,student_id:student.id,'اسم الطالب':student.full_name||'','رمز الطالب':student.student_code||'','الصف':student.grades?.name||'','الشعبة':student.sections?.name||''}));setStudentSearch(student.full_name||'');setStudentMatches([])}
  const save=async()=>{
@@ -76,7 +106,9 @@ export default function HotCases(){
   if(!values.student_id){setError('ابحث عن اسم الطالب واختره من قائمة الطلاب حتى يتم ربط الصف والشعبة تلقائياً.');return}
   setSaving(true);setError('');setNotice('')
   try{
-   const form={school_year_id:selectedYear?.id||'',semester_id:selectedSemester?.id||'',values:{...values}}
+   if(!selectedYearId&&!selectedYear?.id){setError('اختر السنة الدراسية أولاً.');return}
+   if(!selectedSemesterId){setError('اختر الفصل الدراسي أولاً.');return}
+   const form={school_year_id:selectedYearId||selectedYear?.id||'',semester_id:selectedSemesterId,values:{...values}}
    const saved=await saveOfficialFormRecord({formId:'hot-case-record',profile,form,recordId:selectedId||null})
    await load(saved?.id||'')
    setSelectedId('')
@@ -99,9 +131,11 @@ export default function HotCases(){
     <Button type="button" variant="secondary" onClick={startNew}><FilePlus2 size={17}/> إضافة ملف جديد</Button>
    </div>
    <div className="hot-case-entry-grid">
-    <label className="field hot-case-student-search hot-case-wide"><span>اسم الطالب — ابحث واختر من القائمة</span><input type="search" value={studentSearch} onChange={e=>searchStudent(e.target.value)} placeholder="اكتب اسم الطالب للبحث..." autoComplete="off"/>{studentMatches.length>0&&<div className="hot-case-student-results">{studentMatches.map(st=><button type="button" key={st.id} onClick={()=>chooseStudent(st)}><strong>{st.full_name}</strong><small>{st.grades?.name||'—'} / {st.sections?.name||'—'} — {st.student_code||'بدون رمز'}</small></button>)}</div>}</label>
+    <label className="field hot-case-student-search hot-case-wide"><span>اسم الطالب — ابحث واختر من القائمة</span><input type="search" value={studentSearch} onChange={e=>searchStudent(e.target.value)} placeholder="اكتب اسم الطالب للبحث..." autoComplete="off"/>{studentMatches.length>0&&<div className="hot-case-student-results">{studentMatches.map(st=><button type="button" key={st.id} onClick={()=>chooseStudent(st)}><strong>{st.full_name}</strong><small>{[st.grades?.name, st.sections?.name].filter(Boolean).join(' / ')}{st.student_code ? ` — ${st.student_code}` : ''}</small></button>)}</div>}</label>
     <label className="field"><span>الصف (تلقائي)</span><input value={values['الصف']||''} readOnly placeholder="يظهر بعد اختيار الطالب"/></label>
     <label className="field"><span>الشعبة (تلقائي)</span><input value={values['الشعبة']||''} readOnly placeholder="تظهر بعد اختيار الطالب"/></label>
+ <label className="field"><span>السنة الدراسية</span><select value={selectedYearId||selectedYear?.id||''} onChange={e=>{const id=e.target.value;setSelectedYearId(id);setSelectedSemesterId(semesterForDate(values['تاريخ'],academic.semesters||[],id)||'')}}><option value="">اختر السنة</option>{academic.years?.map(y=><option key={y.id} value={y.id}>{y.name||y.year_name||y.id}</option>)}</select></label>
+ <label className="field"><span>الفصل الدراسي</span><select value={selectedSemesterId} onChange={e=>setSelectedSemesterId(e.target.value)}><option value="">اختر الفصل</option>{academic.semesters?.filter(x=>String(x.school_year_id)===String(selectedYearId||selectedYear?.id)).map(x=><option key={x.id} value={x.id}>{x.name||x.type||'فصل دراسي'}</option>)}</select></label>
     {fieldList.map(([label,type])=><label className={`field ${type==='textarea'?'hot-case-wide':''}`} key={label}><span>{label}</span>{type==='textarea'?<textarea rows={2} value={values[label]||''} onChange={e=>set(label,e.target.value)}/>:<input type={type} value={values[label]||''} onChange={e=>set(label,e.target.value)}/>}</label>)}
    </div>
    <div className="hot-case-entry-actions"><Button type="button" loading={saving} onClick={save}><Save size={16}/>{selectedId?'حفظ التعديلات':'حفظ الملف'}</Button></div>

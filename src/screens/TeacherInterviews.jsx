@@ -14,6 +14,12 @@ const dayName=d=>d?weekdays[new Date(`${d}T12:00:00`).getDay()]:''
 const dateLabel=d=>d?new Date(`${d}T12:00:00`).toLocaleDateString('en-GB'):'—'
 const yearLabel=y=>y?.name||((y?.start_date&&y?.end_date)?`${new Date(y.start_date).getFullYear()}/${new Date(y.end_date).getFullYear()}`:'')
 const semesterLabel=s=>s?.name||s?.type||''
+const semesterForDate=(date,semesters,yearId)=>{
+ const month=Number(String(date||'').split('-')[1])
+ const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':''
+ if(!type)return ''
+ return semesters.find(x=>String(x.type||'').toUpperCase()===type&&String(x.school_year_id)===String(yearId))?.id||''
+}
 
 export default function TeacherInterviews(){
  const nav=useNavigate()
@@ -92,7 +98,7 @@ export default function TeacherInterviews(){
      }catch{}
      if(weeklyStartTime)next.interview_time=weeklyStartTime
      next.school_year_id=activeYear?.id||''
-     next.semester_id=activeSemester?.id||''
+     next.semester_id=semesterForDate(next.interview_date,a.semesters||[],next.school_year_id)||next.semester_id||activeSemester?.id||''
     }
 
     if(alive)setForm(next)
@@ -126,7 +132,7 @@ export default function TeacherInterviews(){
    teacher_name:'',interview_date:weeklyDate,interview_time:weeklyStartTime,
    topic:'',notes:'',result:'',
    school_year_id:form.school_year_id||'',
-   semester_id:form.semester_id||''
+   semester_id:semesterForDate(weeklyDate,academic.semesters||[],form.school_year_id)||form.semester_id||''
   })
   setActiveId(null)
   setHistorical(false)
@@ -235,13 +241,17 @@ export default function TeacherInterviews(){
     <h2>{historical?'بيانات مقابلة محفوظة':'بيانات مقابلة جديدة'}</h2>
 
     <div className="form-grid two">
-     <Input label="السنة الدراسية" value={yearName} disabled/>
-     <Input label="الفصل الدراسي" value={semesterName} disabled/>
+     {historical
+      ? <Input label="السنة الدراسية" value={yearName} disabled/>
+      : <label className="field"><span>السنة الدراسية</span><select value={form.school_year_id||''} onChange={e=>{const id=e.target.value;const nextSemester=semesterForDate(form.interview_date,academic.semesters||[],id)||academic.semesters.find(x=>String(x.school_year_id)===String(id)&&x.is_active)?.id||'';setForm(prev=>({...prev,school_year_id:id,semester_id:nextSemester}))}}><option value="">اختر السنة</option>{academic.years?.map(y=><option key={y.id} value={y.id}>{y.name||yearLabel(y)}</option>)}</select></label>}
+     {historical
+      ? <Input label="الفصل الدراسي" value={semesterName} disabled/>
+      : <label className="field"><span>الفصل الدراسي</span><select value={form.semester_id||''} onChange={e=>setForm(prev=>({...prev,semester_id:e.target.value}))}><option value="">اختر الفصل</option>{academic.semesters?.filter(x=>String(x.school_year_id)===String(form.school_year_id)).map(x=><option key={x.id} value={x.id}>{semesterLabel(x)}</option>)}</select></label>}
      <Select label="اسم المعلم/ة" value={form.teacher_name||''} disabled={historical} onChange={e=>setForm({...form,teacher_name:e.target.value})}>
       <option value="">اختر المعلم/ة</option>
       {teachers.map(t=><option key={t.id} value={t.full_name}>{t.full_name}{t.specialization?` — ${t.specialization}`:''}</option>)}
      </Select>
-     <Input label="التاريخ" type="date" value={form.interview_date||''} disabled={historical} onChange={e=>setForm({...form,interview_date:e.target.value})}/>
+     <Input label="التاريخ" type="date" value={form.interview_date||''} disabled={historical} onChange={e=>setForm(prev=>({...prev,interview_date:e.target.value,semester_id:semesterForDate(e.target.value,academic.semesters||[],prev.school_year_id)||prev.semester_id}))}/>
      <Input label="ساعة اللقاء" type="time" value={form.interview_time||''} disabled={historical} onChange={e=>setForm({...form,interview_time:e.target.value})}/>
       <LessonTimeSelect label="الحصة / ساعة اللقاء" value={form.interview_time||''} disabled={historical} onChange={value=>setForm({...form,interview_time:value})}/>
      <Input label="اليوم" value={dayName(form.interview_date)} disabled/>

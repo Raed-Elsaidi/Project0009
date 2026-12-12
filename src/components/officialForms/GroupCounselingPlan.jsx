@@ -1,3 +1,4 @@
+import { getArabicError } from '../../utils/errorMessages';
 import React,{useEffect,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {Button,ErrorNotice} from '../UI'
@@ -27,9 +28,9 @@ export default function GroupCounselingPlan({formId='group-session-summary'}){
   const saved=await listOfficialFormRecords([formId])
   const data=saved.find(x=>x.form_id===formId)?.form_data
   if(data){setSessionCount(data.sessionCount??'');setStartDate(data.startDate||'');setEndDate(data.endDate||'');setRows(data.rows?.length?data.rows:[blankRow()])}
- }catch(e){if(alive)setError(e.message||'تعذر تحميل اللقاءات.')}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[])
+ }catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل اللقاءات.'))}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[])
  const change=(i,key,value)=>setRows(prev=>prev.map((r,n)=>n===i?{...r,[key]:value}:r))
- const save=async()=>{if(!profile)return;setSaving(true);setError('');setNotice('');try{await saveOfficialFormRecord({formId,profile,form:{sessionCount,startDate,endDate,rows}});setNotice('تم حفظ اللقاءات بنجاح.')}catch(e){setError(e.message||'تعذر حفظ النموذج.')}finally{setSaving(false)}}
+ const save=async()=>{if(!profile)return;setSaving(true);setError('');setNotice('');try{await saveOfficialFormRecord({formId,profile,form:{sessionCount,startDate,endDate,rows}});setNotice('تم حفظ اللقاءات بنجاح.')}catch(e){setError(getArabicError(e, 'تعذر حفظ النموذج.'))}finally{setSaving(false)}}
  return <div dir="rtl" className="group-counseling-plan group-guidance-theme">
   <div className="group-guidance-top-actions" style={{display:previewOnly?"none":undefined}}>
    <Button variant="secondary" onClick={()=>navigate('/group-counseling')}><X size={16}/> إغلاق</Button>

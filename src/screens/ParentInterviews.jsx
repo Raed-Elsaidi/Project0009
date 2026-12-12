@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import LessonTimeSelect from '../components/LessonTimeSelect'
 import React,{useEffect,useMemo,useState}from'react'
 import{Page,Card,Input,Textarea,Button,ErrorNotice,Select}from'../components/UI'
@@ -100,7 +101,7 @@ export default function ParentInterviews(){
     }
     await refresh()
    }catch(e){
-    if(alive)setError(e.message||'تعذر تحميل مقابلات أولياء الأمور.')
+    if(alive)setError(getArabicError(e, 'تعذر تحميل مقابلات أولياء الأمور.'))
    }finally{
     if(alive)setLoading(false)
    }
@@ -203,7 +204,7 @@ export default function ParentInterviews(){
     setNotice(activeId?'تم تحديث المقابلة.':'تم حفظ المقابلة وإضافتها إلى السجل.')
    }
   }catch(e){
-   setError(e.message||'تعذر حفظ المقابلة.')
+   setError(getArabicError(e, 'تعذر حفظ المقابلة.'))
   }finally{
    setSaving(false)
   }

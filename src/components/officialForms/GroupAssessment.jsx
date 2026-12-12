@@ -1,3 +1,4 @@
+import { getArabicError } from '../../utils/errorMessages';
 import React,{useEffect,useMemo,useState} from 'react'
 import {Page,Card,Button,ErrorNotice,Input,Select} from '../UI'
 import {currentProfile,listActiveAcademicData,requireSemesterReportClient,uploadGroupAssessmentAttachment,openGroupAssessmentAttachment,deleteGroupAssessmentAttachment,getGroupAssessmentAttachmentUrl} from '../../services/data'
@@ -34,8 +35,8 @@ export default function GroupAssessment(){
   ])
   if(g.error)throw g.error;if(m.error)throw m.error;if(s.error)throw s.error
   setGroups(g.data||[]);setMembers(m.data||[]);setStudents(s.data||[]);if(g.data?.[0])setGroupId(g.data[0].id)
- }catch(e){setError(e.message||'تعذر تحميل بيانات الاستبيان.')}finally{setLoading(false)}})()},[])
- useEffect(()=>{if(!profile?.id||!yearId)return;let alive=true;(async()=>{try{const rows=await listOfficialFormRecords(['group-session-details'],yearId,semesterId);const row=rows.find(x=>x.form_id==='group-session-details');const saved=row?.form_data;if(alive){setRecordId(row?.id||null);setAnswers(saved?.answers||{pre:{},post:{}});setQuestionCount(saved?.questionCount||10);setGroupAttachments(saved?.groupAttachments||{});setPendingDelete([])}}catch(e){if(alive)setError(e.message||'تعذر تحميل الاستبيانات المحفوظة.')}})();return()=>{alive=false}},[profile?.id,yearId,semesterId])
+ }catch(e){setError(getArabicError(e, 'تعذر تحميل بيانات الاستبيان.'))}finally{setLoading(false)}})()},[])
+ useEffect(()=>{if(!profile?.id||!yearId)return;let alive=true;(async()=>{try{const rows=await listOfficialFormRecords(['group-session-details'],yearId,semesterId);const row=rows.find(x=>x.form_id==='group-session-details');const saved=row?.form_data;if(alive){setRecordId(row?.id||null);setAnswers(saved?.answers||{pre:{},post:{}});setQuestionCount(saved?.questionCount||10);setGroupAttachments(saved?.groupAttachments||{});setPendingDelete([])}}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل الاستبيانات المحفوظة.'))}})();return()=>{alive=false}},[profile?.id,yearId,semesterId])
  const currentAttachment=groupAttachments[groupId]?.[tab]
  useEffect(()=>{
   let alive=true
@@ -43,7 +44,7 @@ export default function GroupAssessment(){
   if(!showPreview||!currentAttachment?.storage_path)return
   getGroupAssessmentAttachmentUrl(currentAttachment.storage_path)
    .then(url=>{if(alive)setAttachmentUrl(url)})
-   .catch(e=>{if(alive)setError(e.message||'تعذر تحميل المرفق في النموذج الرسمي.')})
+   .catch(e=>{if(alive)setError(getArabicError(e, 'تعذر تحميل المرفق في النموذج الرسمي.'))})
   return()=>{alive=false}
  },[showPreview,currentAttachment?.storage_path])
  const group=groups.find(g=>g.id===groupId)
@@ -58,7 +59,7 @@ export default function GroupAssessment(){
     setGroupAttachments(prev=>({...prev,[groupId]:{...(prev[groupId]||{}),[tab]:uploaded}}))
     if(groupAttachments[groupId]?.[tab]?.storage_path)setPendingDelete(prev=>[...prev,groupAttachments[groupId][tab].storage_path])
     setNotice('تم رفع الملف. اضغط حفظ الاستبيان لتثبيت المرفق.')
-  }catch(e){setError(e.message||'تعذر رفع الملف.')}
+  }catch(e){setError(getArabicError(e, 'تعذر رفع الملف.'))}
   finally{setUploading(false)}
 }
 const removeCurrentAttachment=()=>{
@@ -85,7 +86,7 @@ const save=async()=>{
     for(const path of pendingDelete){try{await deleteGroupAssessmentAttachment(path)}catch(e){console.error('Old attachment cleanup failed:',e)}}
     setPendingDelete([])
     setNotice('تم حفظ بيانات الاستبيان ومرفقاته بنجاح.')
-  }catch(e){setError(e.message||'تعذر حفظ الاستبيان.')}
+  }catch(e){setError(getArabicError(e, 'تعذر حفظ الاستبيان.'))}
   finally{setSaving(false)}
 }
  return <div className="group-guidance-theme group-assessment-theme">
@@ -120,7 +121,7 @@ const save=async()=>{
       </div>
       {groupAttachments[groupId]?.[tab]&&<div style={{marginTop:12,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
        <span>{groupAttachments[groupId][tab].file_name}</span>
-       <Button variant="secondary" onClick={()=>openGroupAssessmentAttachment(groupAttachments[groupId][tab].storage_path).catch(e=>setError(e.message||'تعذر فتح المرفق.'))}>فتح المرفق</Button>
+       <Button variant="secondary" onClick={()=>openGroupAssessmentAttachment(groupAttachments[groupId][tab].storage_path).catch(e=>setError(getArabicError(e, 'تعذر فتح المرفق.')))}>فتح المرفق</Button>
        <Button variant="secondary" onClick={removeCurrentAttachment}><Trash2 size={15}/> حذف المرفق</Button>
       </div>}
       <small style={{display:'block',marginTop:8,color:'#777'}}>ارفع الملف ثم اضغط حفظ الاستبيان.</small>

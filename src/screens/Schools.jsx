@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState} from 'react'
 import {School,Plus,RefreshCw,Edit3,Save,Trash2} from 'lucide-react'
 import {Page,Card,Button,Input,Select,Empty,ErrorNotice} from '../components/UI'
@@ -5,13 +6,13 @@ import {currentProfile,listOrganization,createSchool,updateSchool,deleteSchool} 
 
 export default function Schools(){
  const [profile,setProfile]=useState(null),[org,setOrg]=useState({directorates:[],schools:[]}),[form,setForm]=useState({name:'',code:'',directorate_id:''}),[editing,setEditing]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
- const load=async()=>{try{setError('');const [p,o]=await Promise.all([currentProfile(),listOrganization()]);setProfile(p);setOrg(o);setForm(f=>({...f,directorate_id:p?.role==='MINISTRY'?f.directorate_id:(p?.directorate_id||f.directorate_id)}))}catch(e){setError(e.message||'تعذر تحميل المدارس.')}}
+ const load=async()=>{try{setError('');const [p,o]=await Promise.all([currentProfile(),listOrganization()]);setProfile(p);setOrg(o);setForm(f=>({...f,directorate_id:p?.role==='MINISTRY'?f.directorate_id:(p?.directorate_id||f.directorate_id)}))}catch(e){setError(getArabicError(e, 'تعذر تحميل المدارس.'))}}
  useEffect(()=>{load()},[])
  const dirs=useMemo(()=>profile?.role==='MINISTRY'?org.directorates:org.directorates.filter(d=>d.id===profile?.directorate_id),[org,profile])
  const rows=useMemo(()=>profile?.role==='MINISTRY'?org.schools:org.schools.filter(s=>s.directorate_id===profile?.directorate_id),[org,profile])
- const save=async e=>{e.preventDefault();setError('');setNotice('');if(!['MINISTRY','DIRECTORATE'].includes(profile?.role)){setError('هذه الشاشة مخصصة للإدارة.');return}if(!form.name.trim()||!/^[0-9]{8}$/.test(form.code)||!form.directorate_id){setError('اسم المدرسة مطلوب، وكود المدرسة يجب أن يكون 8 أرقام بالضبط.');return}setBusy(true);try{if(editing)await updateSchool(editing,{name:form.name.trim(),code:form.code,directorate_id:form.directorate_id});else await createSchool({name:form.name.trim(),code:form.code,directorate_id:form.directorate_id});setEditing(null);setForm({name:'',code:'',directorate_id:profile?.role==='DIRECTORATE'?profile.directorate_id:''});setNotice(editing?'تم تعديل بيانات المدرسة.':'تمت إضافة المدرسة.');await load()}catch(e){setError(e.message||'تعذر حفظ المدرسة.')}finally{setBusy(false)}}
+ const save=async e=>{e.preventDefault();setError('');setNotice('');if(!['MINISTRY','DIRECTORATE'].includes(profile?.role)){setError('هذه الشاشة مخصصة للإدارة.');return}if(!form.name.trim()||!/^[0-9]{8}$/.test(form.code)||!form.directorate_id){setError('اسم المدرسة مطلوب، وكود المدرسة يجب أن يكون 8 أرقام بالضبط.');return}setBusy(true);try{if(editing)await updateSchool(editing,{name:form.name.trim(),code:form.code,directorate_id:form.directorate_id});else await createSchool({name:form.name.trim(),code:form.code,directorate_id:form.directorate_id});setEditing(null);setForm({name:'',code:'',directorate_id:profile?.role==='DIRECTORATE'?profile.directorate_id:''});setNotice(editing?'تم تعديل بيانات المدرسة.':'تمت إضافة المدرسة.');await load()}catch(e){setError(getArabicError(e, 'تعذر حفظ المدرسة.'))}finally{setBusy(false)}}
  const edit=r=>{setEditing(r.id);setForm({name:r.name||'',code:r.code||'',directorate_id:r.directorate_id||''})}
- const remove=async r=>{if(!confirm(`حذف المدرسة «${r.name}»؟`))return;setBusy(true);try{await deleteSchool(r.id);await load();setNotice('تم حذف المدرسة.')}catch(e){setError(e.message||'لا يمكن حذف المدرسة المرتبطة ببيانات.')}finally{setBusy(false)}}
+ const remove=async r=>{if(!confirm(`حذف المدرسة «${r.name}»؟`))return;setBusy(true);try{await deleteSchool(r.id);await load();setNotice('تم حذف المدرسة.')}catch(e){setError(getArabicError(e, 'لا يمكن حذف المدرسة المرتبطة ببيانات.'))}finally{setBusy(false)}}
  if(profile&&!['MINISTRY','DIRECTORATE'].includes(profile.role))return <Page title="المدارس"><Card><Empty title="صلاحية غير متاحة" text="إدارة المدارس متاحة لمسؤول الإرشاد ورئيس القسم."/></Card></Page>
  return <Page title="المدارس" sub="شاشة مستقلة لإضافة المدارس وربطها بالمديرية، مع كود من 8 أرقام" actions={<Button variant="secondary" onClick={load}><RefreshCw size={16}/> تحديث</Button>}>
   {error&&<ErrorNotice>{error}</ErrorNotice>}{notice&&<div className="notice">{notice}</div>}

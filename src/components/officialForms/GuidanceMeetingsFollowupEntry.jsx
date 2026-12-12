@@ -1,3 +1,4 @@
+import { getArabicError } from '../../utils/errorMessages';
 import React, {useState} from 'react'
 import {Button,Input,Textarea} from '../UI'
 import {Plus,Trash2,Eye,Save,CalendarDays,Paperclip,ExternalLink,Upload} from 'lucide-react'
@@ -26,7 +27,7 @@ export default function GuidanceMeetingsFollowupEntry({profile,grades=[],section
    const current=form.rows?.length?form.rows:[blankRow()]
    onChange({...form,rows:current.map((row,i)=>i===index?{...row,attachments:[...(row.attachments||[]),...uploaded]}:row)})
   }catch(error){
-   window.alert(error.message||'تعذر رفع المرفق.')
+   window.alert(getArabicError(error, 'تعذر رفع المرفق.'))
   }finally{
    setUploading(prev=>({...prev,[index]:false}))
   }
@@ -40,7 +41,7 @@ export default function GuidanceMeetingsFollowupEntry({profile,grades=[],section
    await deleteParliamentAchievementAttachment(attachment.storage_path)
    update(index,'attachments',(row.attachments||[]).filter((_,i)=>i!==attachmentIndex))
   }catch(error){
-   window.alert(error.message||'تعذر حذف المرفق.')
+   window.alert(getArabicError(error, 'تعذر حذف المرفق.'))
   }
  }
  const update=(index,key,value)=>onChange({...form,rows:rows.map((row,i)=>i===index?{...row,[key]:value}:row)})
@@ -71,7 +72,7 @@ export default function GuidanceMeetingsFollowupEntry({profile,grades=[],section
       {(row.attachments||[]).map((attachment,attachmentIndex)=><div key={attachment.storage_path||attachmentIndex} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8,padding:'8px 10px',marginTop:7,border:'1px solid #e5e7eb',borderRadius:8}}>
        <span style={{display:'flex',alignItems:'center',gap:7,minWidth:0,overflowWrap:'anywhere'}}><Paperclip size={14}/>{attachment.file_name} <small style={{color:'#647067'}}>({Math.ceil((attachment.size_bytes||0)/1024)} KB)</small></span>
        <span style={{display:'flex',gap:6,flexShrink:0}}>
-        <button type="button" title="فتح المرفق" onClick={()=>openParliamentAchievementAttachment(attachment.storage_path).catch(error=>window.alert(error.message||'تعذر فتح المرفق.'))}><ExternalLink size={15}/></button>
+        <button type="button" title="فتح المرفق" onClick={()=>openParliamentAchievementAttachment(attachment.storage_path).catch(error=>window.alert(getArabicError(error, 'تعذر فتح المرفق.')))}><ExternalLink size={15}/></button>
         <button type="button" title="حذف المرفق" onClick={()=>removeAttachment(index,attachmentIndex)}><Trash2 size={15}/></button>
        </span>
       </div>)}

@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useState}from'react'
 import{Page,Card,Button,ErrorNotice,Select}from'../components/UI'
 import{dashboardStats,currentProfile,listWeeklyPrograms,listActiveAcademicData}from'../services/data'
@@ -19,7 +20,7 @@ export default function Dashboard(){
    : null;
   setYearId(y=>y||selectedYear?.id||'');
   setSemesterId(s=>s||preferredSemester?.id||'');
- }catch(e){setError(e.message||'تعذر تحميل الملخص.')}
+ }catch(e){setError(getArabicError(e, 'تعذر تحميل الملخص.'))}
 };
 useEffect(()=>{load()},[])
  useEffect(()=>{
@@ -34,7 +35,7 @@ useEffect(()=>{load()},[])
   : null;
  setSemesterId(preferred?.id||'');
 },[yearId,academic.semesters,semesterId])
- useEffect(()=>{if(!yearId||!semesterId)return;(async()=>{try{const[s,p]=await Promise.all([dashboardStats(yearId,semesterId),listWeeklyPrograms()]);setStats(s);setProgram(p.find(x=>x.school_year_id===yearId&&x.semester_id===semesterId)||null)}catch(e){setError(e.message||'تعذر تحميل الملخص.')}})()},[yearId,semesterId])
+ useEffect(()=>{if(!yearId||!semesterId)return;(async()=>{try{const[s,p]=await Promise.all([dashboardStats(yearId,semesterId),listWeeklyPrograms()]);setStats(s);setProgram(p.find(x=>x.school_year_id===yearId&&x.semester_id===semesterId)||null)}catch(e){setError(getArabicError(e, 'تعذر تحميل الملخص.'))}})()},[yearId,semesterId])
  return <Page title={`أهلًا بك، المرشد التربوي ${profile?.full_name||''} 🌿`} sub={`${profile?.directorates?.name||'المديرية غير محددة'} • ${profile?.schools?.name||'المدرسة غير محددة'} • ملخص أعمالك حسب السنة والفصل`} actions={<Button variant="secondary" onClick={load}><RefreshCw size={16}/> تحديث</Button>}>
   {error&&<ErrorNotice>{error}</ErrorNotice>}
   <Card><div className="form-grid two"><Select label="السنة الدراسية" value={yearId} onChange={e=>setYearId(e.target.value)}><option value="">اختر السنة</option>{academic.years.map(y=><option key={y.id} value={y.id}>{yearLabel(y)}</option>)}</Select><Select label="الفصل الدراسي" value={semesterId} onChange={e=>setSemesterId(e.target.value)}><option value="">اختر الفصل</option>{academic.semesters.filter(s=>!yearId||s.school_year_id===yearId).map(s=><option key={s.id} value={s.id}>{semesterLabel(s)}</option>)}</Select></div></Card>

@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useState}from'react'
 import{useNavigate}from'react-router-dom'
 import{currentProfile}from'../services/data'
@@ -5,7 +6,7 @@ import{ShieldCheck,UserRound,Building2}from'lucide-react'
 
 export default function Welcome(){
  const nav=useNavigate();const[profile,setProfile]=useState(null);const[count,setCount]=useState(2);const[error,setError]=useState('')
- useEffect(()=>{let mounted=true;currentProfile().then(p=>{if(!mounted)return;if(!p){setError('تعذر قراءة بيانات الحساب.');return}setProfile(p)}).catch(e=>mounted&&setError(e.message||'تعذر قراءة بيانات الحساب.'));return()=>{mounted=false}},[])
+ useEffect(()=>{let mounted=true;currentProfile().then(p=>{if(!mounted)return;if(!p){setError('تعذر قراءة بيانات الحساب.');return}setProfile(p)}).catch(e=>mounted&&setError(getArabicError(e, 'تعذر قراءة بيانات الحساب.')));return()=>{mounted=false}},[])
  useEffect(()=>{if(!profile)return; if(count<=0){nav(['MINISTRY','DIRECTORATE','PRINCIPAL','SCHOOL_PRINCIPAL'].includes(profile.role)?'/directorate-dashboard':'/weekly-program',{replace:true});return} const t=setTimeout(()=>setCount(v=>v-1),1000);return()=>clearTimeout(t)},[profile,count,nav])
  if(error)return <div className="welcome-page"><div className="welcome-card"><div className="welcome-icon error-icon">!</div><h1>تعذر الدخول</h1><p>{error}</p><button onClick={()=>nav('/login',{replace:true})}>العودة لتسجيل الدخول</button></div></div>
  if(!profile)return <div className="welcome-page"><div className="welcome-card"><div className="welcome-spinner"/><p>جارٍ التحقق من بيانات الحساب…</p></div></div>

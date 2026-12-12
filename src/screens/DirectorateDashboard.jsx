@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useState}from'react'
 import{Page,Card,Button,ErrorNotice,Input}from'../components/UI'
 import{currentProfile,directorateStats}from'../services/data'
@@ -5,7 +6,7 @@ import{Building2,UsersRound,School,FileText,AlertTriangle,Activity,RefreshCw,Sea
 
 export default function DirectorateDashboard(){
  const[profile,setProfile]=useState(null),[data,setData]=useState({summary:{schools:0,counselors:0,students:0,cases:0,hotCases:0,activities:0},counselors:[]}),[error,setError]=useState(''),[loading,setLoading]=useState(true),[search,setSearch]=useState('')
- const load=async()=>{setLoading(true);setError('');try{const[p,d]=await Promise.all([currentProfile(),directorateStats()]);setProfile(p);setData(d)}catch(e){setError(e.message||'تعذر تحميل إحصائيات الدائرة.')}finally{setLoading(false)}}
+ const load=async()=>{setLoading(true);setError('');try{const[p,d]=await Promise.all([currentProfile(),directorateStats()]);setProfile(p);setData(d)}catch(e){setError(getArabicError(e, 'تعذر تحميل إحصائيات الدائرة.'))}finally{setLoading(false)}}
  useEffect(()=>{load()},[])
  const roleLabel=profile?.role==='MINISTRY'?'مسؤول الإرشاد':profile?.role==='DIRECTORATE'?'رئيس القسم':profile?.role==='SCHOOL_PRINCIPAL'?'مدير المدرسة':'المشرف/ة التربوي/ة';
  const scopeLabel=profile?.role==='MINISTRY'?'جميع المرشدين التربويين ضمن نطاق الوزارة':profile?.role==='DIRECTORATE'?'جميع المرشدين التربويين ضمن المديرية':profile?.role==='SCHOOL_PRINCIPAL'?'إحصائيات ومتابعة المدرسة':'المرشدون التربويون المسؤول عن متابعتهم';

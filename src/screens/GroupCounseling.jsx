@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {Page,Card,Button,ErrorNotice,Input} from '../components/UI'
@@ -28,7 +29,7 @@ function GroupMembersManager(){
   const nextGroups=g.data||[];setGroups(nextGroups);setMembers(m.data||[]);setStudents(s.data||[])
   if(!nextGroups.some(x=>x.id===selectedGroup))setSelectedGroup(nextGroups[0]?.id||'')
  }
- useEffect(()=>{let alive=true;(async()=>{try{await load()}catch(e){if(alive)setError(e.message||'تعذر تحميل المجموعات الإرشادية.')}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[])
+ useEffect(()=>{let alive=true;(async()=>{try{await load()}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل المجموعات الإرشادية.'))}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[])
  const activeGroup=groups.find(g=>g.id===selectedGroup)
  const groupMembers=useMemo(()=>{const ids=new Set(members.filter(m=>m.group_id===selectedGroup).map(m=>m.student_id));return students.filter(s=>ids.has(s.id))},[members,students,selectedGroup])
  const memberIds=new Set(groupMembers.map(s=>s.id))
@@ -43,7 +44,7 @@ function GroupMembersManager(){
     problem:'',member_count:0,target_group:'',grade_id:null,section_id:null,objectives:'',recommendations:''
    }).select('id,name,color,school_id,counselor_id,created_at').single()
    if(e)throw e;setGroups(prev=>[...prev,data]);setSelectedGroup(data.id);setNewName('');setNotice('تم إنشاء المجموعة بنجاح.')
-  }catch(e){setError(e.message||'تعذر إنشاء المجموعة.')}finally{setSaving(false)}
+  }catch(e){setError(getArabicError(e, 'تعذر إنشاء المجموعة.'))}finally{setSaving(false)}
  }
  const addMembers=async()=>{
   if(!selectedGroup)return setError('اختر مجموعة أولًا.')
@@ -53,23 +54,23 @@ function GroupMembersManager(){
    const rows=selectedStudents.map(student_id=>({group_id:selectedGroup,student_id}))
    const {error:e}=await db().from('group_counseling_members').upsert(rows,{onConflict:'group_id,student_id',ignoreDuplicates:true})
    if(e)throw e;setSelectedStudents([]);await load();setNotice('تمت إضافة الطلاب إلى المجموعة.')
-  }catch(e){setError(e.message||'تعذرت إضافة الطلاب.')}finally{setSaving(false)}
+  }catch(e){setError(getArabicError(e, 'تعذرت إضافة الطلاب.'))}finally{setSaving(false)}
  }
  const removeMember=async(studentId)=>{
   if(!window.confirm('هل تريد إزالة هذا الطالب من المجموعة؟'))return
   setSaving(true);setError('');setNotice('')
-  try{const {error:e}=await db().from('group_counseling_members').delete().eq('group_id',selectedGroup).eq('student_id',studentId);if(e)throw e;await load();setNotice('تمت إزالة الطالب من المجموعة.')}catch(e){setError(e.message||'تعذرت إزالة الطالب.')}finally{setSaving(false)}
+  try{const {error:e}=await db().from('group_counseling_members').delete().eq('group_id',selectedGroup).eq('student_id',studentId);if(e)throw e;await load();setNotice('تمت إزالة الطالب من المجموعة.')}catch(e){setError(getArabicError(e, 'تعذرت إزالة الطالب.'))}finally{setSaving(false)}
  }
  const renameGroup=async()=>{
   const value=window.prompt('اكتب اسم المجموعة الجديد:',activeGroup?.name||'')
   if(value===null||!value.trim())return
   setSaving(true);setError('')
-  try{const {error:e}=await db().from('group_counseling_groups').update({name:value.trim()}).eq('id',selectedGroup);if(e)throw e;await load();setNotice('تم تعديل اسم المجموعة.')}catch(e){setError(e.message||'تعذر تعديل اسم المجموعة.')}finally{setSaving(false)}
+  try{const {error:e}=await db().from('group_counseling_groups').update({name:value.trim()}).eq('id',selectedGroup);if(e)throw e;await load();setNotice('تم تعديل اسم المجموعة.')}catch(e){setError(getArabicError(e, 'تعذر تعديل اسم المجموعة.'))}finally{setSaving(false)}
  }
  const deleteGroup=async()=>{
   if(!activeGroup||!window.confirm(`حذف المجموعة «${activeGroup.name}» وجميع عضويتها؟`))return
   setSaving(true);setError('')
-  try{const {error:e}=await db().from('group_counseling_groups').delete().eq('id',selectedGroup);if(e)throw e;setSelectedGroup('');await load();setNotice('تم حذف المجموعة.')}catch(e){setError(e.message||'تعذر حذف المجموعة.')}finally{setSaving(false)}
+  try{const {error:e}=await db().from('group_counseling_groups').delete().eq('id',selectedGroup);if(e)throw e;setSelectedGroup('');await load();setNotice('تم حذف المجموعة.')}catch(e){setError(getArabicError(e, 'تعذر حذف المجموعة.'))}finally{setSaving(false)}
  }
  return <div className="group-guidance-theme"><Page title="أسماء طلاب المجموعة الإرشادية" sub="إنشاء المجموعات الإرشادية وإضافة طلاب المدرسة إليها وإدارة عضويتها.">
   <div className="group-guidance-top-actions"><Button variant="secondary" onClick={()=>navigate('/official-forms/group-counseling-plan?preview=1')}><Eye size={16}/> عرض النموذج الرسمي</Button></div>

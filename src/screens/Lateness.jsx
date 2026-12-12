@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState} from 'react'
 import {Eye} from 'lucide-react'
 import {Page,Card,Input,Textarea,Select,Button,Empty,ErrorNotice} from '../components/UI'
@@ -29,7 +30,7 @@ export default function Lateness(){
  const year=f.school_year_id||ac.years?.find(y=>y.is_active)?.id||ac.years?.[0]?.id||'';
  const automatic=semesterForMonth(f.month,ac.semesters||[],year);
  return {...f,school_year_id:year,semester_id:f.semester_id||automatic||ac.semesters?.find(x=>x.is_active)?.id||ac.semesters?.[0]?.id||''};
-})}catch(e){setError(e.message||'تعذر تحميل بيانات التأخر.')}finally{setLoading(false)}}
+})}catch(e){setError(getArabicError(e, 'تعذر تحميل بيانات التأخر.'))}finally{setLoading(false)}}
  useEffect(()=>{load()},[])
  const selectedStudent=students.find(s=>String(s.id)===String(form.student_id))
  const schoolStudentIds=useMemo(()=>new Set(students.map(s=>String(s.id))),[students])
@@ -45,7 +46,7 @@ export default function Lateness(){
  const month=String(new Date().getMonth()+1);
  setForm({...empty,school_year_id:form.school_year_id,semester_id:semesterForMonth(month,academic.semesters,form.school_year_id)||form.semester_id,month});
 }
- const save=async()=>{setSaving(true);setError('');setNotice('');try{const count=Number(form.lateness_count);const month=Number(form.month);if(!form.student_id||!form.school_year_id||!form.semester_id)throw new Error('يرجى اختيار الطالب والعام الدراسي والفصل الدراسي.');if(!Number.isInteger(count)||count<1)throw new Error('أدخل عدد مرات تأخر صحيحاً لا يقل عن مرة واحدة.');if(!Number.isInteger(month)||month<1||month>12)throw new Error('يرجى اختيار شهر صحيح.');if(!schoolStudentIds.has(String(form.student_id)))throw new Error('الطالب المحدد لا يتبع المدرسة الحالية.');const payload={student_id:form.student_id,school_year_id:form.school_year_id,semester_id:form.semester_id,month,lateness_count:count,reason:form.reason.trim(),notes:form.notes.trim()};if(editing)await updateRecord('lateness_records',editing,payload);else await createOwnedRecord('lateness_records',payload,{school:false});await load();reset();setNotice('تم حفظ سجل التأخر بنجاح.')}catch(e){setError(e.message||'تعذر حفظ سجل التأخر.')}finally{setSaving(false)}}
+ const save=async()=>{setSaving(true);setError('');setNotice('');try{const count=Number(form.lateness_count);const month=Number(form.month);if(!form.student_id||!form.school_year_id||!form.semester_id)throw new Error('يرجى اختيار الطالب والعام الدراسي والفصل الدراسي.');if(!Number.isInteger(count)||count<1)throw new Error('أدخل عدد مرات تأخر صحيحاً لا يقل عن مرة واحدة.');if(!Number.isInteger(month)||month<1||month>12)throw new Error('يرجى اختيار شهر صحيح.');if(!schoolStudentIds.has(String(form.student_id)))throw new Error('الطالب المحدد لا يتبع المدرسة الحالية.');const payload={student_id:form.student_id,school_year_id:form.school_year_id,semester_id:form.semester_id,month,lateness_count:count,reason:form.reason.trim(),notes:form.notes.trim()};if(editing)await updateRecord('lateness_records',editing,payload);else await createOwnedRecord('lateness_records',payload,{school:false});await load();reset();setNotice('تم حفظ سجل التأخر بنجاح.')}catch(e){setError(getArabicError(e, 'تعذر حفظ سجل التأخر.'))}finally{setSaving(false)}}
  const edit=r=>{setEditing(r.id);setStudentSearch(studentName(r.student_id));setForm({student_id:r.student_id||'',school_year_id:r.school_year_id||'',semester_id:r.semester_id||'',month:String(r.month||''),lateness_count:String(r.lateness_count||''),reason:r.reason||'',notes:r.notes||''});window.scrollTo({top:0,behavior:'smooth'})}
  const repeatedStudents=useMemo(()=>{
   // احصر النتائج في طلاب المدرسة الحالية، والعام والفصل المحددين فقط.

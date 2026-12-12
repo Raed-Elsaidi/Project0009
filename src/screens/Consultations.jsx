@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState}from'react';
 import{Eye,Printer,Maximize2,X,Save,Edit,Trash2,Search,Plus}from'lucide-react';
 import{Page,Card,Button,Input,Textarea,Select,ErrorNotice}from'../components/UI';
@@ -49,7 +50,7 @@ export default function Consultations(){
      const current=a?.semesters?.find(x=>String(x.id)===String(v.semester_id)&&String(x.school_year_id)===String(year));
      return {...v,school_year_id:year,semester_id:current?.id||automatic||''};
    });
-  }catch(e){setError(e.message||'تعذر تحميل الاستشارات.');}
+  }catch(e){setError(getArabicError(e, 'تعذر تحميل الاستشارات.'));}
   finally{setLoading(false);}
  };
  useEffect(()=>{load();},[]);
@@ -108,7 +109,7 @@ export default function Consultations(){
    if(editing)await updateConsultationRecord(editing,payload);
    else await createConsultationRecord(payload);
    await load();reset();
-  }catch(e){setError(e.message||'تعذر حفظ الاستشارة.');}
+  }catch(e){setError(getArabicError(e, 'تعذر حفظ الاستشارة.'));}
   finally{setSaving(false);}
  };
 
@@ -125,7 +126,7 @@ export default function Consultations(){
   if(!window.confirm('هل تريد حذف سجل الاستشارة؟'))return;
   setError('');
   try{await deleteConsultationRecord(id);await load();if(editing===id)reset();}
-  catch(e){setError(e.message||'تعذر حذف السجل.');}
+  catch(e){setError(getArabicError(e, 'تعذر حذف السجل.'));}
  };
 
  const print=()=>window.print();

@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useState}from'react'
 import{Page,Card,Button,Input,ErrorNotice,Empty}from'../components/UI'
 import{listAcademicYears,createAcademicYear,setActiveAcademicYear}from'../services/data'
@@ -11,10 +12,10 @@ const nextYearName=rows=>{
 }
 export default function AcademicYears(){
  const[rows,setRows]=useState([]),[name,setName]=useState(''),[startDate,setStartDate]=useState(''),[endDate,setEndDate]=useState(''),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
- const load=async()=>{setLoading(true);try{const r=await listAcademicYears();setRows(r);if(!name)setName(nextYearName(r))}catch(e){setError(e.message||'تعذر تحميل السنوات الدراسية.')}finally{setLoading(false)}}
+ const load=async()=>{setLoading(true);try{const r=await listAcademicYears();setRows(r);if(!name)setName(nextYearName(r))}catch(e){setError(getArabicError(e, 'تعذر تحميل السنوات الدراسية.'))}finally{setLoading(false)}}
  useEffect(()=>{load()},[])
- const add=async()=>{setError('');setNotice('');if(!/^\d{4}\/\d{4}$/.test(name)){setError('اكتب السنة الدراسية بهذا الشكل: 2026/2027');return}setSaving(true);try{await createAcademicYear({name,start_date:startDate||null,end_date:endDate||null});setNotice(`تمت إضافة السنة الدراسية ${name} مع الفصلين الأول والثاني.`);setName('');setStartDate('');setEndDate('');await load()}catch(e){setError(e.message||'تعذر إضافة السنة الدراسية.')}finally{setSaving(false)}}
- const activate=async id=>{try{await setActiveAcademicYear(id);await load()}catch(e){setError(e.message||'تعذر تفعيل السنة الدراسية.')}}
+ const add=async()=>{setError('');setNotice('');if(!/^\d{4}\/\d{4}$/.test(name)){setError('اكتب السنة الدراسية بهذا الشكل: 2026/2027');return}setSaving(true);try{await createAcademicYear({name,start_date:startDate||null,end_date:endDate||null});setNotice(`تمت إضافة السنة الدراسية ${name} مع الفصلين الأول والثاني.`);setName('');setStartDate('');setEndDate('');await load()}catch(e){setError(getArabicError(e, 'تعذر إضافة السنة الدراسية.'))}finally{setSaving(false)}}
+ const activate=async id=>{try{await setActiveAcademicYear(id);await load()}catch(e){setError(getArabicError(e, 'تعذر تفعيل السنة الدراسية.'))}}
  return <Page title="السنوات الدراسية والفصول" sub="إدارة السنوات الدراسية. كل سنة تحتوي تلقائيًا على الفصل الأول والثاني، ويمكن الرجوع إلى السنوات السابقة دون فقدان بياناتها.">
   {error&&<ErrorNotice>{error}</ErrorNotice>}{notice&&<div className="notice">{notice}</div>}
   <Card><div className="section-title"><CalendarRange size={20}/><div><h2>إضافة سنة دراسية جديدة</h2><span>مثال: 2026/2027 ثم في العام التالي 2027/2028.</span></div></div><div className="form-grid three"><Input label="السنة الدراسية *" value={name} onChange={e=>setName(e.target.value)} placeholder="2026/2027"/><Input label="تاريخ بداية العام" type="date" value={startDate} onChange={e=>setStartDate(e.target.value)}/><Input label="تاريخ نهاية العام" type="date" value={endDate} onChange={e=>setEndDate(e.target.value)}/></div><Button loading={saving} onClick={add}><Plus size={16}/> إضافة السنة والفصلين</Button></Card>

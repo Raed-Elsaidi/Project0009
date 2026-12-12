@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState} from 'react'
 import {Eye} from 'lucide-react'
 import {Page,Card,Input,Textarea,Select,Button,Empty,ErrorNotice} from '../components/UI'
@@ -28,7 +29,7 @@ export default function Absence(){
  const year=f.school_year_id||ac.years?.find(y=>y.is_active)?.id||ac.years?.[0]?.id||'';
  const automatic=semesterForMonth(f.month,ac.semesters||[],year);
  const current=ac.semesters?.find(x=>String(x.id)===String(f.semester_id)&&String(x.school_year_id)===String(year)); return {...f,school_year_id:year,semester_id:current?.id||automatic||''};
-})}catch(e){setError(e.message||'تعذر تحميل بيانات الغياب.')}finally{setLoading(false)}}
+})}catch(e){setError(getArabicError(e, 'تعذر تحميل بيانات الغياب.'))}finally{setLoading(false)}}
  useEffect(()=>{load()},[])
  const selectedStudent=students.find(s=>String(s.id)===String(form.student_id))
  const schoolName=profile?.schools?.name||'اسم المدرسة'
@@ -41,7 +42,7 @@ export default function Absence(){
  const month=String(new Date().getMonth()+1);
  setForm({...empty,school_year_id:form.school_year_id,semester_id:semesterForMonth(month,academic.semesters,form.school_year_id)||form.semester_id,month});
 }
- const save=async()=>{setSaving(true);setError('');setNotice('');try{if(!form.student_id||!form.school_year_id||!form.semester_id||!form.absence_count)throw new Error('يرجى اختيار الطالب والعام والفصل وإدخال عدد أيام الغياب.');const payload={student_id:form.student_id,school_year_id:form.school_year_id,semester_id:form.semester_id,month:Number(form.month),absence_count:Number(form.absence_count),reason:form.reason.trim(),notes:form.notes.trim()};if(editing)await updateRecord('absence_records',editing,payload);else await createOwnedRecord('absence_records',payload,{school:false});await load();reset();setNotice('تم حفظ سجل الغياب بنجاح.')}catch(e){setError(e.message||'تعذر حفظ سجل الغياب.')}finally{setSaving(false)}}
+ const save=async()=>{setSaving(true);setError('');setNotice('');try{if(!form.student_id||!form.school_year_id||!form.semester_id||!form.absence_count)throw new Error('يرجى اختيار الطالب والعام والفصل وإدخال عدد أيام الغياب.');const payload={student_id:form.student_id,school_year_id:form.school_year_id,semester_id:form.semester_id,month:Number(form.month),absence_count:Number(form.absence_count),reason:form.reason.trim(),notes:form.notes.trim()};if(editing)await updateRecord('absence_records',editing,payload);else await createOwnedRecord('absence_records',payload,{school:false});await load();reset();setNotice('تم حفظ سجل الغياب بنجاح.')}catch(e){setError(getArabicError(e, 'تعذر حفظ سجل الغياب.'))}finally{setSaving(false)}}
  const edit=r=>{setEditing(r.id);setForm({student_id:r.student_id||'',school_year_id:r.school_year_id||'',semester_id:r.semester_id||'',month:String(r.month||''),absence_count:String(r.absence_count||''),reason:r.reason||'',notes:r.notes||''});window.scrollTo({top:0,behavior:'smooth'})}
  const repeatedStudents=useMemo(()=>{
   // احصر النتائج في طلاب المدرسة الحالية، والعام والفصل المحددين فقط.

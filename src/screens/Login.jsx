@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useState}from'react'
 import{Eye,EyeOff,LogIn,User,X,ShieldCheck,KeyRound}from'lucide-react'
 import{Card,Button}from'../components/UI'
@@ -48,7 +49,7 @@ export default function Login(){
   try{
    await verifyEmployeeIdentity({username:forgot.username,nationalId:forgot.nationalId,phone:forgot.phone})
    setForgotStep('new')
-  }catch(err){setForgotError(err.message||'البيانات المدخلة غير صحيحة.')}
+  }catch(err){setForgotError(getArabicError(err, 'البيانات المدخلة غير صحيحة.'))}
   finally{setForgotBusy(false)}
  }
 
@@ -64,7 +65,7 @@ export default function Login(){
    setForgotNotice('تم تغيير كلمة المرور بنجاح واستبدال كلمة المرور السابقة. يمكنك الآن تسجيل الدخول بالكلمة الجديدة.')
    setUsername(forgot.username.trim().toLowerCase());setPassword('')
    setForgotStep('done')
-  }catch(err){setForgotError(err.message||'تعذر تغيير كلمة المرور.')}
+  }catch(err){setForgotError(getArabicError(err, 'تعذر تغيير كلمة المرور.'))}
   finally{setForgotBusy(false)}
  }
 

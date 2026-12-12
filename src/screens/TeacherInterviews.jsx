@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import LessonTimeSelect from '../components/LessonTimeSelect'
 import{listSchoolTeachers}from'../services/officialFormsApi'
 import React,{useEffect,useMemo,useState}from'react'
@@ -104,7 +105,7 @@ export default function TeacherInterviews(){
     if(alive)setForm(next)
     await refresh()
    }catch(e){
-    if(alive)setError(e.message||'تعذر تحميل مقابلات المعلمين.')
+    if(alive)setError(getArabicError(e, 'تعذر تحميل مقابلات المعلمين.'))
    }finally{
     if(alive)setLoading(false)
    }
@@ -202,7 +203,7 @@ export default function TeacherInterviews(){
     setNotice(activeId?'تم تحديث المقابلة.':'تم حفظ المقابلة وإضافتها إلى السجل.')
    }
   }catch(e){
-   setError(e.message||'تعذر حفظ المقابلة.')
+   setError(getArabicError(e, 'تعذر حفظ المقابلة.'))
   }finally{
    setSaving(false)
   }

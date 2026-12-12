@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState}from'react'
 import{Page,Card,Input,Textarea,Button,ErrorNotice}from'../components/UI'
 import{currentProfile,listOrganization,listActiveAcademicData,createInterviewRecord,getInterviewRecord,updateInterviewRecord,listInterviewRecords,createWeeklyItem,updateWeeklyItem}from'../services/data'
@@ -87,7 +88,7 @@ const weeklyStartTime=params.get('start_time')||''
     }
     if(alive)setForm(next)
     await refresh()
-   }catch(e){if(alive)setError(e.message||'تعذر تحميل مقابلات المدير.')}
+   }catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل مقابلات المدير.'))}
    finally{if(alive)setLoading(false)}
   })()
   return()=>{alive=false}
@@ -131,7 +132,7 @@ const weeklyStartTime=params.get('start_time')||''
     localStorage.removeItem('principal-interview-draft')
     setNotice(activeId?'تم تحديث المقابلة.':'تم حفظ المقابلة وإضافتها إلى السجل.')
    }
-  }catch(e){setError(e.message||'تعذر حفظ المقابلة.')}
+  }catch(e){setError(getArabicError(e, 'تعذر حفظ المقابلة.'))}
   finally{setSaving(false)}
  }
 

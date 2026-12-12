@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState}from'react'
 
 import{useParams,useLocation,useNavigate}from'react-router-dom'
@@ -302,7 +303,7 @@ setActiveMeetingRecordId(null)
 
 setViewingHistorical(false)
 
-}catch(e){if(alive)setError(e.message||'تعذر تحميل أعضاء البرلمان المحفوظين.')}
+}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل أعضاء البرلمان المحفوظين.'))}
 
 })()
 
@@ -312,9 +313,9 @@ return()=>{alive=false}
 
 
 
-useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-members','parliament-team-training','hot-case-notice'].includes(id)||!profile?.school_id){setStudents([]);return}try{const rows=id==='parliament-members'?await listParliamentStudents(profile.school_id):['consultations-monitor','hot-case-notice'].includes(id)?await listConsultationStudents(profile.school_id):await listStudents(profile.school_id);if(alive)setStudents(rows||[])}catch(e){if(alive)setError(e.message||'تعذر تحميل قائمة الطلاب.')}})();return()=>{alive=false}},[id,profile?.school_id])
+useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-members','parliament-team-training','hot-case-notice'].includes(id)||!profile?.school_id){setStudents([]);return}try{const rows=id==='parliament-members'?await listParliamentStudents(profile.school_id):['consultations-monitor','hot-case-notice'].includes(id)?await listConsultationStudents(profile.school_id):await listStudents(profile.school_id);if(alive)setStudents(rows||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل قائمة الطلاب.'))}})();return()=>{alive=false}},[id,profile?.school_id])
 
- useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}try{const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id);if(alive)setMeetingRecords(records||[])}catch(e){if(alive)setError(e.message||'تعذر تحميل السجلات المحفوظة.')}})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
+ useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}try{const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id);if(alive)setMeetingRecords(records||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل السجلات المحفوظة.'))}})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
 
  useEffect(()=>{
 
@@ -352,7 +353,7 @@ useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monito
 
     }catch(e){
 
-      if(alive)setError(e.message||'تعذر تحميل سجلات التوجيه الجمعي من قاعدة البيانات.')
+      if(alive)setError(getArabicError(e, 'تعذر تحميل سجلات التوجيه الجمعي من قاعدة البيانات.'))
 
     }
 
@@ -480,7 +481,7 @@ useEffect(()=>{
 
     }catch(e){
 
-      if(alive) setError(e.message || 'تعذر تحميل بيانات النموذج من قاعدة البيانات.');
+      if(alive) setError(getArabicError(e, 'تعذر تحميل بيانات النموذج من قاعدة البيانات.'));
 
     }
 
@@ -550,7 +551,7 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
 
   };
 
-}if(!alive)return;setProfile(effectiveProfile);setAcademic(a||{years:[],semesters:[],grades:[]});const y=(a?.years||[]).find(x=>String(x.id)===String(selectedYearId))||(a?.years||[]).find(x=>x.is_active)||(a?.years||[])[0];const month=new Date().getMonth()+1;const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':'';const sem=type?(a?.semesters||[]).find(s=>String(s.school_year_id)===String(y?.id)&&String(s.type||'').toUpperCase().includes(type)):null;setForm(v=>{const current=(a?.semesters||[]).find(s=>String(s.id)===String(v.semester_id)&&String(s.school_year_id)===String(y?.id));return {...v,school_year_id:y?.id||'',semester_id:sem?.id||current?.id||''}})}catch(e){if(alive)setError(e.message||'تعذر تحميل بيانات النظام.')}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[location.search])
+}if(!alive)return;setProfile(effectiveProfile);setAcademic(a||{years:[],semesters:[],grades:[]});const y=(a?.years||[]).find(x=>String(x.id)===String(selectedYearId))||(a?.years||[]).find(x=>x.is_active)||(a?.years||[])[0];const month=new Date().getMonth()+1;const type=month>=8&&month<=12?'FIRST':month>=1&&month<=6?'SECOND':'';const sem=type?(a?.semesters||[]).find(s=>String(s.school_year_id)===String(y?.id)&&String(s.type||'').toUpperCase().includes(type)):null;setForm(v=>{const current=(a?.semesters||[]).find(s=>String(s.id)===String(v.semester_id)&&String(s.school_year_id)===String(y?.id));return {...v,school_year_id:y?.id||'',semester_id:sem?.id||current?.id||''}})}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل بيانات النظام.'))}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[location.search])
 
 
 
@@ -574,7 +575,7 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
 
     if(alive)setSchoolSections(data||[])
 
-   }catch(e){if(alive){setSchoolSections([]);setError(e.message||'تعذر تحميل شعب المدرسة.')}}
+   }catch(e){if(alive){setSchoolSections([]);setError(getArabicError(e, 'تعذر تحميل شعب المدرسة.'))}}
 
   })()
 
@@ -600,7 +601,7 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
 
    .then(list=>{if(alive)setTeachers(list||[])})
 
-   .catch(e=>{if(alive)setError(e.message||'تعذر تحميل قائمة معلمي المدرسة.')})
+   .catch(e=>{if(alive)setError(getArabicError(e, 'تعذر تحميل قائمة معلمي المدرسة.'))})
 
   return()=>{alive=false}
 
@@ -692,7 +693,7 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
 
     // No saved meetings or local drafts: keep the blank initial form.
 
-   }catch(e){if(alive)setError(e.message||'تعذر تحميل سجل الاجتماعات من قاعدة البيانات.')}
+   }catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل سجل الاجتماعات من قاعدة البيانات.'))}
 
   })()
 
@@ -1140,7 +1141,7 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
 
    else setError('')
 
-  })().catch(e=>{if(alive)setError(e.message||'تعذر تحميل بيانات الخطة السنوية')})
+  })().catch(e=>{if(alive)setError(getArabicError(e, 'تعذر تحميل بيانات الخطة السنوية'))})
 
   return()=>{alive=false}
 
@@ -1386,7 +1387,7 @@ const createNewPrincipalMeeting=()=>{
 
     setNotice(id==='hot-case-notice'?'تم حفظ البلاغ كسجل مستقل بنجاح.':id==='annual-plan'?(annualPlanRecordId?'تم تحديث الخطة السنوية بنجاح.':'تم حفظ الخطة السنوية بنجاح.'):id==='parliament-members'?(activeMeetingRecordId?'تم تحديث أعضاء البرلمان بنجاح.':'تم حفظ أعضاء البرلمان بنجاح.'):id==='parliament-team-training'?(activeMeetingRecordId?'تم تحديث اللقاء التدريبي بنجاح.':'تم حفظ اللقاء التدريبي بنجاح.'):(activeMeetingRecordId?'تم تحديث الاجتماع الحالي.':'تم حفظ الاجتماع وإضافته إلى السجل.'))
 
-   }catch(e){setError(e.message||'تعذر حفظ البيانات في قاعدة البيانات.')}
+   }catch(e){setError(getArabicError(e, 'تعذر حفظ البيانات في قاعدة البيانات.'))}
 
   }
 
@@ -1454,7 +1455,7 @@ const confirmDeleteHealthCaseRecord=async()=>{
 
     setNotice(id==='consultations-monitor'?'تم حذف سجل الطالب واستشاراته بنجاح.':'تم حذف سجل الحالة الصحية بنجاح.');
 
-  }catch(e){setDeleteTarget(null);setError(e.message||'تعذر حذف السجل.');}
+  }catch(e){setDeleteTarget(null);setError(getArabicError(e, 'تعذر حذف السجل.'));}
 
 }
 

@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState}from'react'
 import{ShieldCheck,Save,RefreshCw,CheckSquare}from'lucide-react'
 import{Page,Card,Button,Select,ErrorNotice}from'../components/UI'
@@ -45,7 +46,7 @@ export default function Permissions(){
       const c=await getPermissionCatalog()
       setCatalog(c)
     }catch(e){
-      setError(e.message||'تعذر تحميل الصلاحيات.')
+      setError(getArabicError(e, 'تعذر تحميل الصلاحيات.'))
     }finally{
       setLoading(false)
     }
@@ -67,7 +68,7 @@ export default function Permissions(){
       setSelected(result.keys||[])
       setConfigured(result.isConfigured===true)
     }catch(e){
-      setError(e.message||'تعذر تحميل صلاحيات الوظيفة.')
+      setError(getArabicError(e, 'تعذر تحميل صلاحيات الوظيفة.'))
     }finally{
       setRoleLoading(false)
     }
@@ -92,7 +93,7 @@ export default function Permissions(){
       setConfigured(true)
       setNotice('تم حفظ صلاحيات الوظيفة بنجاح. ستُطبق هذه الصلاحيات على جميع الموظفين الذين يحملون هذه الوظيفة.')
     }catch(e){
-      setError(e.message||'تعذر حفظ صلاحيات الوظيفة.')
+      setError(getArabicError(e, 'تعذر حفظ صلاحيات الوظيفة.'))
     }finally{
       setSaving(false)
     }

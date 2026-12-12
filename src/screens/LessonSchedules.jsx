@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useCallback,useEffect,useState}from'react'
 import{Page,Card,Input,Button,ErrorNotice,Empty}from'../components/UI'
 import{
@@ -40,7 +41,7 @@ export default function LessonSchedules(){
    setDuration(Number(p?.schools?.lesson_duration_minutes)||45)
    setRows(await listSchoolLessonSchedules(p?.school_id))
   }catch(e){
-   setError(e.message||'تعذر تحميل توقيت الحصص.')
+   setError(getArabicError(e, 'تعذر تحميل توقيت الحصص.'))
   }finally{
    setLoading(false)
   }
@@ -61,7 +62,7 @@ export default function LessonSchedules(){
    setDuration(Number(saved)||value)
    setNotice(`تم حفظ مدة الحصة: ${Number(saved)||value} دقيقة.`)
   }catch(e){
-   setError(e.message||'تعذر حفظ مدة الحصة.')
+   setError(getArabicError(e, 'تعذر حفظ مدة الحصة.'))
   }finally{
    setBusy(false)
   }
@@ -86,7 +87,7 @@ export default function LessonSchedules(){
    setNotice('تم حفظ توقيت الحصة.')
    await load()
   }catch(e){
-   setError(e.message||'تعذر حفظ الحصة.')
+   setError(getArabicError(e, 'تعذر حفظ الحصة.'))
   }finally{
    setBusy(false)
   }
@@ -112,7 +113,7 @@ export default function LessonSchedules(){
    await load()
    setNotice('تم حذف الحصة.')
   }catch(e){
-   setError(e.message||'تعذر حذف الحصة.')
+   setError(getArabicError(e, 'تعذر حذف الحصة.'))
   }finally{
    setBusy(false)
   }

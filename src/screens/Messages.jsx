@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Mail,Send,Inbox,Plus,RefreshCw,Search,CheckCheck,MessageCircle,ArrowRight,Trash2,Smile,Users,UserRound,Building2,Clock3,Paperclip,FileText,ExternalLink,X} from 'lucide-react'
 import {Page,Card,Button,Input,Select,Empty,ErrorNotice} from '../components/UI'
@@ -23,7 +24,7 @@ export default function Messages(){
       const p=await currentProfile();setProfile(p)
       const [m,r,d]=await Promise.all([listMessages(),listMessageRecipients(),listMessageDepartments()])
       setMessages(m);setRecipients(r);setDepartments(d)
-    }catch(e){setError(e.message||'تعذر تحميل المراسلات.')}
+    }catch(e){setError(getArabicError(e, 'تعذر تحميل المراسلات.'))}
     finally{setLoading(false)}
   }
   useEffect(()=>{load()},[])
@@ -92,7 +93,7 @@ export default function Messages(){
       await load()
       setNotice(text)
       window.setTimeout(()=>setNotice(''),2000)
-    }catch(e){setError(e.message||'تعذر إرسال الرسالة.')}
+    }catch(e){setError(getArabicError(e, 'تعذر إرسال الرسالة.'))}
     finally{setSending(false)}
   }
 
@@ -102,7 +103,7 @@ export default function Messages(){
       await deleteMessage(m.id,side)
       setMessages(x=>x.map(row=>row.id===m.id?{...row,...(side==='sent'?{sender_deleted_at:new Date().toISOString()}:{recipient_deleted_at:new Date().toISOString()})}:row))
       if(selected?.id===m.id)setSelected(null)
-    }catch(e){setError(e.message||'تعذر حذف الرسالة.')}
+    }catch(e){setError(getArabicError(e, 'تعذر حذف الرسالة.'))}
   }
 
   const recipientLabel=r=>r?`${r.full_name} — ${r.role==='DIRECTORATE'?'رئيس القسم':r.role==='PRINCIPAL'?'المشرف/ة التربوي/ة':r.role==='MINISTRY'?'مسؤول الإرشاد':'المرشد التربوي'}`:'—'
@@ -179,7 +180,7 @@ export default function Messages(){
       <Card className="message-detail message-detail-card">{selected?<><button className="back-message" onClick={()=>setSelected(null)}><ArrowRight size={16}/> العودة للقائمة</button>
         <div className="message-detail-head"><div className="message-avatar large"><MessageCircle size={20}/></div><div><strong>{tab==='inbox'?selected.sender?.full_name:selected.recipient?.full_name}</strong><span>{tab==='inbox'?'رسالة واردة':tab==='sent'?'رسالة صادرة':'مراسلة'} • {formatDate(selected.created_at)}</span></div><em>{selected.priority}</em></div>
         <hr/><h2>{selected.subject}</h2><p className="message-body">{selected.body}</p>
-        {attachments.length>0?<div className="message-attachments"><strong><Paperclip size={16}/> المرفقات</strong>{attachments.map(a=><button key={a.id} type="button" className="message-attachment-link" onClick={async()=>{try{setAttachmentLoading(true);await openMessageAttachment(a.storage_path)}catch(e){setError(e.message||'تعذر فتح المرفق.')}finally{setAttachmentLoading(false)}}} disabled={attachmentLoading}><FileText size={17}/><span>{a.file_name}</span><ExternalLink size={14}/></button>)}</div>:null}</>:<div className="message-placeholder"><Mail size={36}/><strong>اختر رسالة لعرضها</strong><span>يمكنك قراءة الرسالة ومعرفة حالة التسليم والقراءة.</span></div>}</Card>
+        {attachments.length>0?<div className="message-attachments"><strong><Paperclip size={16}/> المرفقات</strong>{attachments.map(a=><button key={a.id} type="button" className="message-attachment-link" onClick={async()=>{try{setAttachmentLoading(true);await openMessageAttachment(a.storage_path)}catch(e){setError(getArabicError(e, 'تعذر فتح المرفق.'))}finally{setAttachmentLoading(false)}}} disabled={attachmentLoading}><FileText size={17}/><span>{a.file_name}</span><ExternalLink size={14}/></button>)}</div>:null}</>:<div className="message-placeholder"><Mail size={36}/><strong>اختر رسالة لعرضها</strong><span>يمكنك قراءة الرسالة ومعرفة حالة التسليم والقراءة.</span></div>}</Card>
     </div>}
   </Page>
 }

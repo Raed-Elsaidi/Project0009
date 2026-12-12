@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useState} from 'react'
 import {Building2,Plus,RefreshCw,Edit3,Save,Trash2} from 'lucide-react'
 import {Page,Card,Button,Input,Empty,ErrorNotice} from '../components/UI'
@@ -5,11 +6,11 @@ import {currentProfile,listOrganization,createDirectorate,updateDirectorate,dele
 
 export default function Directorates(){
  const [profile,setProfile]=useState(null),[rows,setRows]=useState([]),[form,setForm]=useState({name:'',code:''}),[editing,setEditing]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
- const load=async()=>{try{setError('');const [p,o]=await Promise.all([currentProfile(),listOrganization()]);setProfile(p);setRows(o.directorates||[])}catch(e){setError(e.message||'تعذر تحميل المديريات.')}}
+ const load=async()=>{try{setError('');const [p,o]=await Promise.all([currentProfile(),listOrganization()]);setProfile(p);setRows(o.directorates||[])}catch(e){setError(getArabicError(e, 'تعذر تحميل المديريات.'))}}
  useEffect(()=>{load()},[])
- const save=async e=>{e.preventDefault();setError('');setNotice('');if(profile?.role!=='MINISTRY'){setError('هذه الشاشة مخصصة لمسؤول الإرشاد.');return}if(!form.name.trim()||!/^[0-9]{2}$/.test(form.code)){setError('اكتب اسم المديرية وكودًا مكونًا من رقمين بالضبط.');return}setBusy(true);try{if(editing)await updateDirectorate(editing,{name:form.name.trim(),code:form.code});else await createDirectorate({name:form.name.trim(),code:form.code});setForm({name:'',code:''});setEditing(null);setNotice(editing?'تم تعديل بيانات المديرية.':'تمت إضافة المديرية.');await load()}catch(e){setError(e.message||'تعذر حفظ المديرية.')}finally{setBusy(false)}}
+ const save=async e=>{e.preventDefault();setError('');setNotice('');if(profile?.role!=='MINISTRY'){setError('هذه الشاشة مخصصة لمسؤول الإرشاد.');return}if(!form.name.trim()||!/^[0-9]{2}$/.test(form.code)){setError('اكتب اسم المديرية وكودًا مكونًا من رقمين بالضبط.');return}setBusy(true);try{if(editing)await updateDirectorate(editing,{name:form.name.trim(),code:form.code});else await createDirectorate({name:form.name.trim(),code:form.code});setForm({name:'',code:''});setEditing(null);setNotice(editing?'تم تعديل بيانات المديرية.':'تمت إضافة المديرية.');await load()}catch(e){setError(getArabicError(e, 'تعذر حفظ المديرية.'))}finally{setBusy(false)}}
  const edit=r=>{setEditing(r.id);setForm({name:r.name||'',code:r.code||''})}
- const remove=async r=>{if(!confirm(`حذف المديرية «${r.name}»؟`))return;setBusy(true);try{await deleteDirectorate(r.id);await load();setNotice('تم حذف المديرية.')}catch(e){setError(e.message||'لا يمكن حذف المديرية المرتبطة ببيانات.')}finally{setBusy(false)}}
+ const remove=async r=>{if(!confirm(`حذف المديرية «${r.name}»؟`))return;setBusy(true);try{await deleteDirectorate(r.id);await load();setNotice('تم حذف المديرية.')}catch(e){setError(getArabicError(e, 'لا يمكن حذف المديرية المرتبطة ببيانات.'))}finally{setBusy(false)}}
  if(profile&&!['MINISTRY'].includes(profile.role))return <Page title="المديريات"><Card><Empty title="صلاحية غير متاحة" text="إدارة المديريات متاحة لمسؤول الإرشاد فقط."/></Card></Page>
  return <Page title="المديريات" sub="إضافة وإدارة مديريات الإرشاد التربوي وكود المديرية المكون من رقمين" actions={<Button variant="secondary" onClick={load}><RefreshCw size={16}/> تحديث</Button>}>
   {error&&<ErrorNotice>{error}</ErrorNotice>}{notice&&<div className="notice">{notice}</div>}

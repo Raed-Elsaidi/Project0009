@@ -1,3 +1,4 @@
+import { getArabicError } from '../../utils/errorMessages';
 import React from 'react'
 import OfficialDocumentHeader from './OfficialDocumentHeader'
 import {openParliamentAchievementAttachment} from '../../services/data'
@@ -29,7 +30,7 @@ export default function GuidanceMeetingsFollowupPreview({profile,grades=[],secti
    <thead><tr>{['اليوم/التاريخ','الصف','الشعبة','الحصة','الموضوع','الأهداف','الأنشطة',...(showAttachments?['المرفقات']:[]),'ملاحظات'].map(x=><th key={x}>{x}</th>)}</tr></thead>
    <tbody>{rows.map((r,i)=><tr key={i}>
     <td>{dayName(r.date)}{r.date?<><br/>{dateLabel(r.date)}</>:''}</td><td>{grades.find(g=>String(g.id)===String(r.grade_id))?.name||r.grade||''}</td><td>{sections.find(sec=>String(sec.id)===String(r.section_id))?.name||r.section||''}</td><td>{r.period||''}</td><td>{r.topic||''}</td><td>{r.objectives||''}</td><td>{r.activities||''}</td>
-    {showAttachments&&<td>{(r.attachments||[]).map((attachment,j)=><div key={attachment.storage_path||j} style={{marginBottom:4}}><button type="button" onClick={()=>openParliamentAchievementAttachment(attachment.storage_path).catch(error=>window.alert(error.message||'تعذر فتح المرفق.'))} style={{border:0,background:'transparent',color:'#075b57',textDecoration:'underline',cursor:'pointer',fontSize:'inherit',fontFamily:'inherit'}}>فتح المرفق</button></div>)}</td>}
+    {showAttachments&&<td>{(r.attachments||[]).map((attachment,j)=><div key={attachment.storage_path||j} style={{marginBottom:4}}><button type="button" onClick={()=>openParliamentAchievementAttachment(attachment.storage_path).catch(error=>window.alert(getArabicError(error, 'تعذر فتح المرفق.')))} style={{border:0,background:'transparent',color:'#075b57',textDecoration:'underline',cursor:'pointer',fontSize:'inherit',fontFamily:'inherit'}}>فتح المرفق</button></div>)}</td>}
     <td>{r.notes||''}</td>
    </tr>)}{Array.from({length:Math.max(0,3-rows.length)}).map((_,i)=><tr key={`empty-${i}`}>{Array.from({length:showAttachments?9:8}).map((__,j)=><td key={j}>&nbsp;</td>)}</tr>)}</tbody>
   </table>

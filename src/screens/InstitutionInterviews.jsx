@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState}from'react'
 import{Page,Card,Input,Textarea,Button,ErrorNotice,Select}from'../components/UI'
 import{currentProfile,listActiveAcademicData,listStudents,createInterviewRecord,getInterviewRecord,updateInterviewRecord,listInterviewRecords,createWeeklyItem,updateWeeklyItem}from'../services/data'
@@ -95,7 +96,7 @@ export default function InstitutionInterviews(){
     if(alive)setForm(next)
     await refresh()
    }catch(e){
-    if(alive)setError(e.message||'تعذر تحميل مقابلات المؤسسات.')
+    if(alive)setError(getArabicError(e, 'تعذر تحميل مقابلات المؤسسات.'))
    }finally{
     if(alive)setLoading(false)
    }
@@ -129,7 +130,7 @@ export default function InstitutionInterviews(){
 
  const save=async()=>{
   if(historical)return setError('هذا سجل سابق للعرض فقط. اضغط «مقابلة جديدة» لإضافة مقابلة أخرى.')
-  
+
   if(!String(form.contact_person||'').trim())return setError('أدخل اسم الشخص الذي تمت مقابلته.')
   if(!String(form.institution_name||'').trim())return setError('أدخل اسم المؤسسة.')
   if(!form.interview_date||!form.interview_time||!String(form.topic||'').trim())
@@ -194,7 +195,7 @@ export default function InstitutionInterviews(){
     setNotice(activeId?'تم تحديث المقابلة.':'تم حفظ المقابلة وإضافتها إلى السجل.')
    }
   }catch(e){
-   setError(e.message||'تعذر حفظ المقابلة.')
+   setError(getArabicError(e, 'تعذر حفظ المقابلة.'))
   }finally{
    setSaving(false)
   }

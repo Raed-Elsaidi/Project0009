@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState} from 'react'
 import {Page,Card,Button,Input,Select,Empty,ErrorNotice} from '../components/UI'
 import {currentProfile,listOrganization,listSchoolGrades,listSectionsBySchool,createSchoolGrade,updateSchoolGrade,deleteSchoolGrade,createSchoolSection,updateSchoolSection,deleteSchoolSection,updateSchool} from '../services/data'
@@ -26,14 +27,14 @@ export default function SchoolData(){
    setSchoolId(chosen?.id||'')
    if(chosen){setSchoolForm({name:chosen.name||'',code:chosen.code||''});const [g,ss,t]=await Promise.all([listSchoolGrades(chosen.id),listSectionsBySchool(chosen.id),listSchoolTeachers(chosen.id)]);setGrades(g);setSections(ss);setTeachers(t)}
    else {setGrades([]);setSections([]);setTeachers([])}
-  }catch(e){setError(e.message||'تعذر تحميل بيانات المدرسة.')}finally{setLoading(false)}
+  }catch(e){setError(getArabicError(e, 'تعذر تحميل بيانات المدرسة.'))}finally{setLoading(false)}
  }
  useEffect(()=>{load()},[])
  const changeSchool=async id=>{
   setSchoolId(id);const x=org.schools.find(s=>s.id===id);setSchoolForm({name:x?.name||'',code:x?.code||''});setError('')
-  try{const [g,ss,t]=await Promise.all([listSchoolGrades(id),listSectionsBySchool(id),listSchoolTeachers(id)]);setGrades(g);setSections(ss);setTeachers(t)}catch(e){setError(e.message)}
+  try{const [g,ss,t]=await Promise.all([listSchoolGrades(id),listSectionsBySchool(id),listSchoolTeachers(id)]);setGrades(g);setSections(ss);setTeachers(t)}catch(e){setError(getArabicError(e))}
  }
- const refresh=async()=>{if(!schoolId)return;try{const [g,ss,t]=await Promise.all([listSchoolGrades(schoolId),listSectionsBySchool(schoolId),listSchoolTeachers(schoolId)]);setGrades(g);setSections(ss);setTeachers(t)}catch(e){setError(e.message)}}
+ const refresh=async()=>{if(!schoolId)return;try{const [g,ss,t]=await Promise.all([listSchoolGrades(schoolId),listSectionsBySchool(schoolId),listSchoolTeachers(schoolId)]);setGrades(g);setSections(ss);setTeachers(t)}catch(e){setError(getArabicError(e))}}
 
  const saveTeacher=async()=>{
   if(!school||!teacherForm.fullName.trim()){
@@ -45,7 +46,7 @@ export default function SchoolData(){
    else await createSchoolTeacher({schoolId:school.id,fullName:teacherForm.fullName,specialization:teacherForm.specialization})
    setTeacherForm({fullName:'',specialization:''});setEditTeacher(null)
    await refresh();setNotice('تم حفظ بيانات المعلم.')
-  }catch(e){setError(e.message||'تعذر حفظ بيانات المعلم.')}
+  }catch(e){setError(getArabicError(e, 'تعذر حفظ بيانات المعلم.'))}
   finally{setBusy(false)}
  }
  const editT=t=>{setEditTeacher(t.id);setTeacherForm({fullName:t.full_name||'',specialization:t.specialization||''})}
@@ -53,13 +54,13 @@ export default function SchoolData(){
   if(!confirm(`حذف المعلم «${t.full_name}»؟ لن تتأثر المحاضر السابقة المحفوظة.`))return
   setBusy(true);setError('')
   try{await deleteSchoolTeacher(t.id);await refresh();setNotice('تم حذف المعلم.')}
-  catch(e){setError(e.message||'تعذر حذف المعلم.')}
+  catch(e){setError(getArabicError(e, 'تعذر حذف المعلم.'))}
   finally{setBusy(false)}
  }
 
  const saveSchool=async()=>{
   if(!school||!schoolForm.name.trim()){setError('اسم المدرسة مطلوب.');return}
-  setBusy(true);setError('');try{await updateSchool(school.id,{name:schoolForm.name,code:schoolForm.code,directorate_id:school.directorate_id});setNotice('تم حفظ بيانات المدرسة.');await load()}catch(e){setError(e.message||'تعذر حفظ بيانات المدرسة.')}finally{setBusy(false)}
+  setBusy(true);setError('');try{await updateSchool(school.id,{name:schoolForm.name,code:schoolForm.code,directorate_id:school.directorate_id});setNotice('تم حفظ بيانات المدرسة.');await load()}catch(e){setError(getArabicError(e, 'تعذر حفظ بيانات المدرسة.'))}finally{setBusy(false)}
  }
  const saveGrade=async()=>{
   if(!gradeForm.name.trim()||!school){setError('أدخل اسم الصف.');return}
@@ -67,7 +68,7 @@ export default function SchoolData(){
    if(editGrade)await updateSchoolGrade(editGrade,{name:gradeForm.name,sort_order:grades.find(g=>g.id===editGrade)?.sort_order||0})
    else await createSchoolGrade({name:gradeForm.name,school_id:school.id,directorate_id:school.directorate_id,sort_order:Math.max(0,...grades.map(g=>Number(g.sort_order)||0))+1})
    setGradeForm({name:'',sort_order:grades.length+1});setEditGrade(null);await refresh();setNotice('تم حفظ الصف.')
-  }catch(e){setError(e.message||'تعذر حفظ الصف.')}finally{setBusy(false)}
+  }catch(e){setError(getArabicError(e, 'تعذر حفظ الصف.'))}finally{setBusy(false)}
  }
  const saveSection=async()=>{
   if(!sectionForm.name.trim()||!sectionForm.grade_id){setError('اختر الصف وأدخل اسم الشعبة.');return}
@@ -75,10 +76,10 @@ export default function SchoolData(){
    if(editSection)await updateSchoolSection(editSection,{name:sectionForm.name})
    else await createSchoolSection({name:sectionForm.name,school_id:school.id,grade_id:sectionForm.grade_id})
    setSectionForm({name:'',grade_id:''});setEditSection(null);await refresh();setNotice('تم حفظ الشعبة.')
-  }catch(e){setError(e.message||'تعذر حفظ الشعبة.')}finally{setBusy(false)}
+  }catch(e){setError(getArabicError(e, 'تعذر حفظ الشعبة.'))}finally{setBusy(false)}
  }
- const removeGrade=async g=>{if(!confirm(`هل أنت متأكد من حذف الصف «${g.name}»؟`))return;try{await deleteSchoolGrade(g.id);await refresh()}catch(e){setError(e.code==='23503'?'لا يمكن حذف هذا الصف لأنه مرتبط بشُعب أو طلاب. أزل الارتباط أولًا ثم حاول مرة أخرى.':e.message||'تعذر حذف الصف.')}} 
- const removeSection=async x=>{if(!confirm(`حذف الشعبة «${x.name}»؟`))return;try{await deleteSchoolSection(x.id);await refresh()}catch(e){setError(e.message||'تعذر حذف الشعبة.')}} 
+ const removeGrade=async g=>{if(!confirm(`هل أنت متأكد من حذف الصف «${g.name}»؟`))return;try{await deleteSchoolGrade(g.id);await refresh()}catch(e){setError(e.code==='23503'?'لا يمكن حذف هذا الصف لأنه مرتبط بشُعب أو طلاب. أزل الارتباط أولًا ثم حاول مرة أخرى.':e.message||'تعذر حذف الصف.')}}
+ const removeSection=async x=>{if(!confirm(`حذف الشعبة «${x.name}»؟`))return;try{await deleteSchoolSection(x.id);await refresh()}catch(e){setError(getArabicError(e, 'تعذر حذف الشعبة.'))}}
  const editG=g=>{setEditGrade(g.id);setGradeForm({name:g.name,sort_order:g.sort_order||0})}
  const editS=x=>{setEditSection(x.id);setSectionForm({name:x.name,grade_id:x.grade_id})}
  const totalSections=sections.length

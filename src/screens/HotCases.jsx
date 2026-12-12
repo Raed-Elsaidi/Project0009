@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useCallback,useEffect,useMemo,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {Page,Card,Button,ErrorNotice} from '../components/UI'
@@ -63,7 +64,7 @@ export default function HotCases(){
    setSelectedYearId(String(yearId))
    setSelectedSemesterId(String(semesterId||semesterForDate(nextValues['تاريخ'],a?.semesters||[],yearId)||''))
    setValues(nextValues);setStudentSearch(nextValues['اسم الطالب']||'');setStudentMatches([])
-  }catch(e){setError(e.message||'تعذر تحميل سجلات الملف الساخن.')}
+  }catch(e){setError(getArabicError(e, 'تعذر تحميل سجلات الملف الساخن.'))}
   finally{setLoading(false)}
  },[selectedId])
 
@@ -116,7 +117,7 @@ export default function HotCases(){
    setStudentSearch('')
    setStudentMatches([])
    setNotice(selectedId?'تم تحديث ملف الحالة بنجاح، وتم تفريغ الخانات.':'تم حفظ ملف الحالة بنجاح، وتم تفريغ الخانات.')
-  }catch(e){setError(e.message||'تعذر حفظ ملف الحالة.')}
+  }catch(e){setError(getArabicError(e, 'تعذر حفظ ملف الحالة.'))}
   finally{setSaving(false)}
  }
  const showForm=formId=>{

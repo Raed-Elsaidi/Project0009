@@ -1,3 +1,4 @@
+import { getArabicError } from '../../utils/errorMessages';
 import React,{useEffect,useMemo,useState} from 'react'
 import { Button } from '../UI'
 import { currentUser,currentProfile,requireSemesterReportClient } from '../../services/data'
@@ -120,7 +121,7 @@ export default function SemesterReportCounts({academic,profile}){
    const {data,error}=await client.from('semester_reports').select('id').eq('counselor_id',(await currentUser()).id).eq('school_year_id',year.id).eq('semester_id',selected.id).maybeSingle()
    if(error)throw error
    setRecordId(data?.id||null)
-  }catch(e){setMessage(e.message||'تعذر تحميل بيانات التقرير الفصلي.')}
+  }catch(e){setMessage(getArabicError(e, 'تعذر تحميل بيانات التقرير الفصلي.'))}
   finally{setLoading(false)}
  }
  useEffect(()=>{load()},[selected?.id,year?.id,profile?.id])
@@ -143,7 +144,7 @@ export default function SemesterReportCounts({academic,profile}){
    if(recordId){const r=await client.from('semester_reports').update(payload).eq('id',recordId).select('id').single();if(r.error)throw r.error}
    else{const r=await client.from('semester_reports').insert(payload).select('id').single();if(r.error)throw r.error;setRecordId(r.data.id)}
    setMessage('تم حفظ ملخص التقرير الفصلي بنجاح.')
-  }catch(e){setMessage(e.message||'تعذر حفظ التقرير.')}
+  }catch(e){setMessage(getArabicError(e, 'تعذر حفظ التقرير.'))}
   finally{setBusy(false)}
  }
  if(!semesterList.length)return <div className="official-entry-card"><p>لا توجد فصول دراسية مرتبطة بالسنة النشطة. يرجى مراجعة إعدادات السنة والفصول.</p></div>

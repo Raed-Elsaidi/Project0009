@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React, { useEffect, useRef, useState } from 'react';
 import { Paperclip, Pencil, Trash2, Plus, FileText, Eye, X, Inbox, Send } from 'lucide-react';
 import { Page, Card, Button, Input, Textarea, Select, ErrorNotice, Empty } from '../components/UI';
@@ -22,7 +23,7 @@ export default function Correspondence() {
     if (!selectedYear) { setRows([]); return; }
     setLoading(true); setError('');
     try { setRows(await listMinistryCorrespondence(selectedYear, selectedType)); }
-    catch (e) { setError(e.message || 'تعذر تحميل المعاملات.'); }
+    catch (e) { setError(getArabicError(e, 'تعذر تحميل المعاملات.')); }
     finally { setLoading(false); }
   }
 
@@ -35,7 +36,7 @@ export default function Correspondence() {
         setYears(allYears);
         const active = allYears.find(y => y.is_active) || allYears[0];
         if (active) { setYearId(active.id); setForm(fresh(active.id)); }
-      } catch (e) { setError(e.message || 'تعذر تحميل بيانات الشاشة.'); }
+      } catch (e) { setError(getArabicError(e, 'تعذر تحميل بيانات الشاشة.')); }
     })();
   }, []);
 
@@ -53,7 +54,7 @@ export default function Correspondence() {
       if (editing) await updateMinistryCorrespondence(editing.id, payload);
       else await createMinistryCorrespondence(payload);
       reset(); await refresh(yearId, type);
-    } catch (e) { setError(e.message || 'تعذر حفظ المعاملة.'); }
+    } catch (e) { setError(getArabicError(e, 'تعذر حفظ المعاملة.')); }
     finally { setLoading(false); }
   }
   function startEdit(row) {
@@ -65,7 +66,7 @@ export default function Correspondence() {
     if (!window.confirm(`حذف المعاملة رقم ${row.serial_number}؟ سيتم حذف مرفقاتها أيضًا.`)) return;
     setLoading(true);
     try { await deleteMinistryCorrespondence(row.id); if (editing?.id === row.id) reset(); await refresh(); }
-    catch (e) { setError(e.message || 'تعذر حذف المعاملة.'); }
+    catch (e) { setError(getArabicError(e, 'تعذر حذف المعاملة.')); }
     finally { setLoading(false); }
   }
   function chooseFile(row) { setUploadFor(row); fileInput.current?.click(); }
@@ -74,12 +75,12 @@ export default function Correspondence() {
     if (!file || !uploadFor) return;
     setLoading(true); setError('');
     try { await addMinistryCorrespondenceAttachment(uploadFor.id, file); await refresh(); }
-    catch (err) { setError(err.message || 'تعذر رفع المرفق.'); }
+    catch (err) { setError(getArabicError(err, 'تعذر رفع المرفق.')); }
     finally { setLoading(false); e.target.value = ''; setUploadFor(null); }
   }
   async function openFile(path) {
     try { await openMinistryCorrespondenceAttachment(path); }
-    catch (e) { setError(e.message || 'تعذر فتح المرفق.'); }
+    catch (e) { setError(getArabicError(e, 'تعذر فتح المرفق.')); }
   }
 
   return <Page title="الصادر والوارد" sub="سجل الكتب والملفات المتبادلة مع وزارة التربية والتعليم">

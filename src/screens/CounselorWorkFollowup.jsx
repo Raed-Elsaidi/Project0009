@@ -1,3 +1,4 @@
+import { getArabicError } from '../utils/errorMessages';
 import React,{useEffect,useMemo,useState}from'react'
 import{Link}from'react-router-dom'
 import{FileText,ChevronLeft}from'lucide-react'
@@ -22,7 +23,7 @@ const formGroups=[
 
 export default function CounselorWorkFollowup(){
  const[profile,setProfile]=useState(null),[academic,setAcademic]=useState({years:[]}),[schools,setSchools]=useState([]),[counselors,setCounselors]=useState([]),[schoolId,setSchoolId]=useState(''),[yearId,setYearId]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('')
- useEffect(()=>{let alive=true;(async()=>{try{const[p,a,c]=await Promise.all([currentProfile(),listActiveAcademicData(),listCounselorRegistry()]);if(!alive)return;setProfile(p);setAcademic(a||{years:[]});setCounselors(c||[]);const rows=p?.directorate_id?await listSchoolsByDirectorate(p.directorate_id):[];if(!alive)return;setSchools(rows);const initial=p?.school_id&&rows.some(x=>String(x.id)===String(p.school_id))?String(p.school_id):'';setSchoolId(initial);const active=(a?.years||[]).find(y=>y.is_active)||(a?.years||[])[0];setYearId(active?.id||'')}catch(e){if(alive)setError(e.message||'تعذر تحميل بيانات المرشد التربوي.')}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[])
+ useEffect(()=>{let alive=true;(async()=>{try{const[p,a,c]=await Promise.all([currentProfile(),listActiveAcademicData(),listCounselorRegistry()]);if(!alive)return;setProfile(p);setAcademic(a||{years:[]});setCounselors(c||[]);const rows=p?.directorate_id?await listSchoolsByDirectorate(p.directorate_id):[];if(!alive)return;setSchools(rows);const initial=p?.school_id&&rows.some(x=>String(x.id)===String(p.school_id))?String(p.school_id):'';setSchoolId(initial);const active=(a?.years||[]).find(y=>y.is_active)||(a?.years||[])[0];setYearId(active?.id||'')}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل بيانات المرشد التربوي.'))}finally{if(alive)setLoading(false)}})();return()=>{alive=false}},[])
  const selectedYear=useMemo(()=> (academic.years||[]).find(y=>String(y.id)===String(yearId)),[academic.years,yearId]);
  const yearName=selectedYear?.name||'—';
  const selectedSchool=useMemo(()=>schools.find(x=>String(x.id)===String(schoolId)),[schools,schoolId]);

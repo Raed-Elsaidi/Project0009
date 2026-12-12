@@ -1600,7 +1600,10 @@ export async function uploadGroupAssessmentAttachment(file, kind) {
     throw new Error('نوع الملف غير مدعوم. استخدم PDF أو Office أو صورة.')
   }
 
-  const safeName = file.name.replace(/[^\w.\-\u0600-\u06FF ]/g, '_')
+  const safeName = file.name
+    .normalize('NFC')
+    .replace(/[^\w.\-\u0600-\u06FF ]/g, '_')
+    .replace(/\s+/g, '_')
   const path = `${profile.id}/${kind}/${crypto.randomUUID()}-${safeName}`
 
   const { error } = await db().storage

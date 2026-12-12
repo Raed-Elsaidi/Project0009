@@ -77,7 +77,7 @@ export default function SchoolData(){
    setSectionForm({name:'',grade_id:''});setEditSection(null);await refresh();setNotice('تم حفظ الشعبة.')
   }catch(e){setError(e.message||'تعذر حفظ الشعبة.')}finally{setBusy(false)}
  }
- const removeGrade=async g=>{if(!confirm(`حذف الصف «${g.name}»؟ لا يمكن حذفه إذا كان مرتبطًا بشعب أو طلاب.`))return;try{await deleteSchoolGrade(g.id);await refresh()}catch(e){setError(e.message||'تعذر حذف الصف. قد يكون مرتبطًا ببيانات.')}} 
+ const removeGrade=async g=>{if(!confirm(`هل أنت متأكد من حذف الصف «${g.name}»؟`))return;try{await deleteSchoolGrade(g.id);await refresh()}catch(e){setError(e.code==='23503'?'لا يمكن حذف هذا الصف لأنه مرتبط بشُعب أو طلاب. أزل الارتباط أولًا ثم حاول مرة أخرى.':e.message||'تعذر حذف الصف.')}} 
  const removeSection=async x=>{if(!confirm(`حذف الشعبة «${x.name}»؟`))return;try{await deleteSchoolSection(x.id);await refresh()}catch(e){setError(e.message||'تعذر حذف الشعبة.')}} 
  const editG=g=>{setEditGrade(g.id);setGradeForm({name:g.name,sort_order:g.sort_order||0})}
  const editS=x=>{setEditSection(x.id);setSectionForm({name:x.name,grade_id:x.grade_id})}

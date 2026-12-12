@@ -120,7 +120,7 @@ async function profileForToken(req) {
   const claims = verifyToken(header.slice(7));
   if (!claims?.sub || !claims.exp || claims.exp < Date.now() / 1000) return null;
   const { data, error } = await db.from('profiles')
-    .select('id,username,role,is_active,school_id,directorate_id')
+    .select('id,username,role,is_active,school_id,directorate_id,supervisor_id')
     .eq('id', claims.sub)
     .maybeSingle();
   if (error || !data || data.is_active === false) return null;
@@ -488,6 +488,44 @@ app.post('/api/school-teachers', async (req, res) => {
   }
 });
 
+async function canAccessSchoolRecords(profile, schoolId) {
+  if (!profile || !schoolId) return false;
+
+  const { data: school, error } = await db.from('schools')
+    .select('id,directorate_id')
+    .eq('id', schoolId)
+    .maybeSingle();
+
+  if (error || !school) return false;
+
+  if (['PROGRAMMER', 'MINISTRY'].includes(profile.role)) return true;
+
+  if (profile.role === 'DIRECTORATE') {
+    return Boolean(
+      profile.directorate_id &&
+      String(school.directorate_id) === String(profile.directorate_id)
+    );
+  }
+
+  if (['COUNSELOR', 'SCHOOL_PRINCIPAL'].includes(profile.role)) {
+    return String(profile.school_id || '') === String(schoolId);
+  }
+
+  if (profile.role === 'PRINCIPAL') {
+    const { data, error: assignmentError } = await db.from('profiles')
+      .select('id')
+      .eq('role', 'COUNSELOR')
+      .eq('supervisor_id', profile.id)
+      .eq('school_id', schoolId)
+      .eq('is_active', true)
+      .limit(1);
+
+    return !assignmentError && Boolean(data?.length);
+  }
+
+  return false;
+}
+
 app.get('/api/official-forms', async (req, res) => {
   if (!requireReady(res)) return;
   try {
@@ -496,41 +534,50 @@ app.get('/api/official-forms', async (req, res) => {
 
     const requested = String(req.query.form_ids || req.query.form_id || '')
       .split(',').map(value => value.trim()).filter(Boolean);
+
     if (!requested.length || requested.some(id => !OFFICIAL_FORM_IDS.has(id))) {
       return res.status(400).json({ error: 'معرّف النموذج غير صالح.' });
     }
 
-    let query = db.from('official_form_records')
-      .select('id,form_id,counselor_id,school_id,school_year_id,semester_id,form_data,created_at,updated_at')
-      .in('form_id', requested);
+    const requestedSchoolId = String(
+      req.query.school_id || profile.school_id || ''
+    ).trim();
 
-    const requestedSchoolId = String(req.query.school_id || '').trim();
-    if (requestedSchoolId) {
-      const { data: school, error: schoolError } = await db.from('schools')
-        .select('id,directorate_id').eq('id', requestedSchoolId).maybeSingle();
-      if (schoolError) throw schoolError;
-      if (!school || (profile.directorate_id && String(school.directorate_id) !== String(profile.directorate_id)) || (!profile.directorate_id && String(profile.school_id) !== requestedSchoolId)) {
-        return res.status(403).json({ error: 'لا تملك صلاحية عرض سجلات هذه المدرسة.' });
-      }
-      query = query.eq('school_id', requestedSchoolId);
-    } else {
-      query = query.eq('counselor_id', profile.id);
+    if (!requestedSchoolId ||
+        !await canAccessSchoolRecords(profile, requestedSchoolId)) {
+      return res.status(403).json({
+        error: 'لا تملك صلاحية عرض سجلات هذه المدرسة.'
+      });
     }
 
-    if (req.query.school_year_id) query = query.eq('school_year_id', String(req.query.school_year_id));
-    if (req.query.semester_id) query = query.eq('semester_id', String(req.query.semester_id));
+    let query = db.from('official_form_records')
+      .select('id,form_id,counselor_id,school_id,school_year_id,semester_id,form_data,created_at,updated_at')
+      .in('form_id', requested)
+      .eq('school_id', requestedSchoolId);
+
+    if (req.query.school_year_id) {
+      query = query.eq('school_year_id', String(req.query.school_year_id));
+    }
+
+    if (req.query.semester_id) {
+      query = query.eq('semester_id', String(req.query.semester_id));
+    }
 
     const { data, error } = await query.order('updated_at', { ascending: false });
     if (error) throw error;
+
     return res.json({ records: data || [] });
   } catch (error) {
     console.error('Official forms read failed:', error);
-    return res.status(500).json({ error: 'تعذر تحميل بيانات النماذج من قاعدة البيانات.' });
+    return res.status(500).json({
+      error: 'تعذر تحميل بيانات النماذج من قاعدة البيانات.'
+    });
   }
 });
 
 app.post('/api/official-forms', async (req, res) => {
   if (!requireReady(res)) return;
+
   try {
     const profile = await profileForToken(req);
     if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
@@ -545,50 +592,89 @@ app.post('/api/official-forms', async (req, res) => {
       return res.status(400).json({ error: 'بيانات النموذج غير صالحة.' });
     }
 
+    const schoolId = String(
+      req.body?.school_id || profile.school_id || ''
+    ).trim();
+
+    if (!schoolId || !await canAccessSchoolRecords(profile, schoolId)) {
+      return res.status(403).json({
+        error: 'لا تملك صلاحية حفظ سجلات هذه المدرسة.'
+      });
+    }
+
     const schoolYearId = req.body?.school_year_id || null;
     const semesterId = req.body?.semester_id || null;
     const recordId = String(req.body?.record_id || '').trim();
-    const payload = {
-      form_id: formId,
-      counselor_id: profile.id,
-      school_id: req.body?.school_id || null,
-      school_year_id: schoolYearId,
-      semester_id: semesterId,
-      form_data: formData,
-      updated_at: new Date().toISOString()
-    };
+    const now = new Date().toISOString();
 
     let result;
+
     if (recordId) {
-        // Preserve the original signer names when an existing document is edited.
-        const { data: existingRecord, error: existingError } = await db.from('official_form_records')
-          .select('form_data')
-          .eq('id', recordId).eq('form_id', formId).eq('counselor_id', profile.id)
+      const { data: existingRecord, error: existingError } =
+        await db.from('official_form_records')
+          .select('id,counselor_id,school_id,form_data')
+          .eq('id', recordId)
+          .eq('form_id', formId)
+          .eq('school_id', schoolId)
           .maybeSingle();
 
-        if (existingError) throw existingError;
-        if (!existingRecord) {
-          return res.status(404).json({ error: 'لم يتم العثور على سجل الاجتماع المطلوب.' });
-        }
+      if (existingError) throw existingError;
 
-        const originalSnapshot = existingRecord.form_data?._document_snapshot;
-        payload.form_data = originalSnapshot
-          ? { ...formData, _document_snapshot: originalSnapshot }
-          : formData;
+      if (!existingRecord) {
+        return res.status(404).json({
+          error: 'السجل غير موجود في هذه المدرسة أو لا تملك صلاحية تعديله.'
+        });
+      }
 
-        result = await db.from('official_form_records').update(payload)
-          .eq('id', recordId).eq('form_id', formId).eq('counselor_id', profile.id)
-          .select('id,form_id,school_year_id,semester_id,form_data,created_at,updated_at').maybeSingle();
-      } else {
-      // A new meeting always creates a separate row; it never overwrites an earlier meeting.
-      result = await db.from('official_form_records').insert(payload)
-        .select('id,form_id,school_year_id,semester_id,form_data,created_at,updated_at').single();
+      const originalSnapshot = existingRecord.form_data?._document_snapshot;
+      const preservedFormData = originalSnapshot
+        ? { ...formData, _document_snapshot: originalSnapshot }
+        : formData;
+
+      // Keep the original creator. Only update the record's content and dates.
+      result = await db.from('official_form_records')
+        .update({
+          school_year_id: schoolYearId,
+          semester_id: semesterId,
+          form_data: preservedFormData,
+          updated_at: now
+        })
+        .eq('id', recordId)
+        .eq('form_id', formId)
+        .eq('school_id', schoolId)
+        .select('id,form_id,counselor_id,school_id,school_year_id,semester_id,form_data,created_at,updated_at')
+        .maybeSingle();
+
+    } else {
+      result = await db.from('official_form_records')
+        .insert({
+          form_id: formId,
+          counselor_id: profile.id,
+          school_id: schoolId,
+          school_year_id: schoolYearId,
+          semester_id: semesterId,
+          form_data: formData,
+          updated_at: now
+        })
+        .select('id,form_id,counselor_id,school_id,school_year_id,semester_id,form_data,created_at,updated_at')
+        .single();
     }
+
     if (result.error) throw result.error;
+
+    if (!result.data) {
+      return res.status(404).json({
+        error: 'تعذر العثور على السجل بعد محاولة التعديل.'
+      });
+    }
+
     return res.json({ record: result.data });
+
   } catch (error) {
     console.error('Official forms save failed:', error);
-    return res.status(500).json({ error: 'تعذر حفظ بيانات النموذج في قاعدة البيانات.' });
+    return res.status(500).json({
+      error: 'تعذر حفظ بيانات النموذج في قاعدة البيانات.'
+    });
   }
 });
 

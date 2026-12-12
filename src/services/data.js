@@ -569,7 +569,10 @@ export async function listSchoolGrades(schoolId){
 }
 export async function createSchoolGrade({name,school_id,directorate_id,sort_order=0}){
   const {data,error}=await db().from('grades').insert({name:name.trim(),school_id,directorate_id,sort_order}).select().single()
-  if(error) throw error
+  if(error){
+    if(error.code==='23505') throw new Error('يوجد صف بهذا الاسم مسبقًا. يرجى إدخال اسم آخر.')
+    throw error
+  }
   return data
 }
 export async function updateSchoolGrade(id,payload){

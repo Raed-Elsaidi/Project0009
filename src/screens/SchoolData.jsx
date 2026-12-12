@@ -64,8 +64,8 @@ export default function SchoolData(){
  const saveGrade=async()=>{
   if(!gradeForm.name.trim()||!school){setError('أدخل اسم الصف.');return}
   setBusy(true);setError('');try{
-   if(editGrade)await updateSchoolGrade(editGrade,{name:gradeForm.name,sort_order:Number(gradeForm.sort_order)||0})
-   else await createSchoolGrade({name:gradeForm.name,school_id:school.id,directorate_id:school.directorate_id,sort_order:Number(gradeForm.sort_order)||0})
+   if(editGrade)await updateSchoolGrade(editGrade,{name:gradeForm.name,sort_order:grades.find(g=>g.id===editGrade)?.sort_order||0})
+   else await createSchoolGrade({name:gradeForm.name,school_id:school.id,directorate_id:school.directorate_id,sort_order:Math.max(0,...grades.map(g=>Number(g.sort_order)||0))+1})
    setGradeForm({name:'',sort_order:grades.length+1});setEditGrade(null);await refresh();setNotice('تم حفظ الصف.')
   }catch(e){setError(e.message||'تعذر حفظ الصف.')}finally{setBusy(false)}
  }
@@ -112,7 +112,7 @@ export default function SchoolData(){
 
    <div className="form-grid two">
     <Card><div className="section-title"><div><h2><Layers size={18}/> الصفوف</h2><span>{grades.length} صف</span></div></div>
-     {admin&&<><div className="form-grid two"><Input label="اسم الصف" value={gradeForm.name} onChange={e=>setGradeForm({...gradeForm,name:e.target.value})} placeholder="مثال: الصف الأول"/><Input label="ترتيب الصف" type="number" value={gradeForm.sort_order} onChange={e=>setGradeForm({...gradeForm,sort_order:e.target.value})}/></div><div className="row-actions"><Button loading={busy} onClick={saveGrade}><Plus size={16}/>{editGrade?'حفظ تعديل الصف':'إضافة صف'}</Button>{editGrade&&<Button variant="secondary" onClick={()=>{setEditGrade(null);setGradeForm({name:'',sort_order:grades.length+1})}}>إلغاء</Button>}</div></>}
+     {admin&&<><div className="form-grid two"><Input label="اسم الصف" value={gradeForm.name} onChange={e=>setGradeForm({...gradeForm,name:e.target.value})} placeholder="مثال: الصف الأول"/></div><div className="row-actions"><Button loading={busy} onClick={saveGrade}><Plus size={16}/>{editGrade?'حفظ تعديل الصف':'إضافة صف'}</Button>{editGrade&&<Button variant="secondary" onClick={()=>{setEditGrade(null);setGradeForm({name:'',sort_order:grades.length+1})}}>إلغاء</Button>}</div></>}
      {!grades.length?<Empty title="لا توجد صفوف" text="أضف الصفوف الخاصة بهذه المدرسة."/ >:<div className="table-wrap"><table className="table"><thead><tr><th>الصف</th><th>الشعب</th>{admin&&<th>إجراءات</th>}</tr></thead><tbody>{grades.map(g=><tr key={g.id}><td>{g.name}</td><td>{sections.filter(s=>s.grade_id===g.id).length}</td>{admin&&<td className="row-actions"><button className="icon-btn" onClick={()=>editG(g)}><Edit3 size={15}/></button><button className="icon-btn danger" onClick={()=>removeGrade(g)}><Trash2 size={15}/></button></td>}</tr>)}</tbody></table></div>}
     </Card>
     <Card><div className="section-title"><div><h2><Users size={18}/> الشعب</h2><span>{totalSections} شعبة</span></div></div>

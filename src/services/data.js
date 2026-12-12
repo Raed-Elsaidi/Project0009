@@ -366,6 +366,21 @@ export async function createInterviewRecord(payload){
   const {data,error}=await db().from('interviews').insert({counselor_id:user.id,school_id:profile.school_id,...payload}).select().single()
   if(error) throw error; return data
 }
+export async function listInterviewRecords(person){
+  const profile = await currentProfile()
+  if(!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+
+  const {data,error} = await db().from('interviews')
+    .select('*')
+    .eq('school_id', profile.school_id)
+    .eq('person', person)
+    .order('interview_date', {ascending:false})
+    .order('created_at', {ascending:false})
+
+  if(error) throw error
+  return data || []
+}
+
 export async function getInterviewRecord(id){
   const {data,error}=await db().from('interviews').select('*').eq('id',id).single(); if(error) throw error; return data
 }
@@ -373,6 +388,248 @@ export async function updateInterviewRecord(id,payload){
   const {data,error}=await db().from('interviews').update(payload).eq('id',id).select().single(); if(error) throw error; return data
 }
 
+
+export async function listFocusedInterviewFiles(yearId, schoolId){
+  const profile = await currentProfile()
+  if(!profile?.id) throw new Error('انتهت جلسة الدخول.')
+  if(!yearId) return []
+
+  let query = db().from('focused_interview_student_files')
+    .select('*, focused_interview_reviews(*)')
+    .eq('counselor_id', profile.id)
+    .eq('school_year_id', yearId)
+    .order('created_at', {ascending:false})
+
+  if(schoolId){
+    query = query.eq('school_id', schoolId)
+  }
+
+  const {data,error} = await query
+  if(error) throw error
+  return data || []
+}
+
+export async function createFocusedInterviewFile(payload){
+  const profile = await currentProfile()
+  if(!profile?.id) throw new Error('انتهت جلسة الدخول.')
+  if(!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+
+  const {data,error} = await db()
+    .from('focused_interview_student_files')
+    .insert({
+      ...payload,
+      counselor_id: profile.id,
+      school_id: profile.school_id
+    })
+    .select()
+    .single()
+
+  if(error) throw error
+  return data
+}
+
+export async function addFocusedInterviewReview(payload){
+  if(!payload?.file_id) throw new Error('ملف المتابعة غير محدد.')
+  if(!payload?.topic?.trim()) throw new Error('أدخل موضوع المراجعة.')
+
+  const {data,error} = await db()
+    .from('focused_interview_reviews')
+    .insert({
+      file_id: payload.file_id,
+      review_date: payload.review_date,
+      topic: payload.topic.trim(),
+      notes: payload.notes || '',
+      result: payload.result || '',
+      recommendations: payload.recommendations || ''
+    })
+    .select()
+    .single()
+
+  if(error) throw error
+  return data
+}
+
+export async function createStudentTransferRequest(payload) {
+  const user = await currentUser()
+  if (!user?.id) throw new Error('انتهت جلسة الدخول.')
+  const profile = await currentProfile()
+  if (!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة حالية.')
+  const { data, error } = await db().from('student_transfer_requests').insert({
+    student_id: payload.student_id,
+    school_year_id: payload.school_year_id || null,
+    from_school_id: profile.school_id,
+    to_school_id: payload.to_school_id,
+    from_grade_id: payload.from_grade_id || null,
+    from_section_id: payload.from_section_id || null,
+    requested_by: user.id,
+    status: 'pending'
+  }).select().single()
+  if (error) throw error
+  return data
+}
+
+
+// Incoming student transfer requests for the current receiving school.
+export async function listIncomingStudentTransferRequests() {
+  const profile = await currentProfile()
+  if (!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة.')
+  const { data, error } = await db()
+    .from('student_transfer_requests')
+    .select('*, students(id,full_name,student_code,national_id,grades(name),sections(name)), from_school:schools!student_transfer_requests_from_school_id_fkey(id,name,directorates(name)), to_school:schools!student_transfer_requests_to_school_id_fkey(id,name,directorates(name))')
+    .eq('to_school_id', profile.school_id)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data || []
+}
+
+export async function decideStudentTransferRequest({ requestId, decision, gradeId = null, sectionId = null, note = null }) {
+  const rpcName = decision === 'accepted' ? 'accept_student_transfer_request' : 'reject_student_transfer_request'
+  const args = decision === 'accepted'
+    ? { p_request_id: requestId, p_grade_id: gradeId, p_section_id: sectionId }
+    : { p_request_id: requestId, p_note: note }
+  const { data, error } = await db().rpc(rpcName, args)
+  if (error) throw error
+  return data
+}
+
+export async function listSchoolEvents(schoolYearId='', semesterId='') {
+  const profile = await currentProfile()
+  if (!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+  let query = db().from('school_events').select('*, school_event_attachments(*)').eq('school_id', profile.school_id).order('event_date', { ascending: false }).order('created_at', { ascending: false })
+  if (schoolYearId) query = query.eq('school_year_id', schoolYearId)
+  if (semesterId) query = query.eq('semester_id', semesterId)
+  const { data, error } = await query
+  if (error) throw error
+  return data || []
+}
+
+export async function saveSchoolEvent(payload, eventId=null) {
+  const user = await currentUser()
+  const profile = await currentProfile()
+  if (!user?.id || !profile?.school_id) throw new Error('انتهت الجلسة أو لم يتم ربط الحساب بمدرسة.')
+  const values = { ...payload, updated_at: new Date().toISOString(), counselor_id: user.id, school_id: profile.school_id, manager_name: profile.manager_name || null, counselor_name: profile.full_name || null, directorate_id: profile.directorate_id || profile.schools?.directorate_id || null }
+  const result = eventId
+    ? await db().from('school_events').update(values).eq('id', eventId).eq('counselor_id', user.id).select().single()
+    : await db().from('school_events').insert(values).select().single()
+  if (result.error) throw result.error
+  return result.data
+}
+
+export async function uploadSchoolEventAttachment(eventId, file) {
+  const profile = await currentProfile()
+  if (!profile?.id) throw new Error('انتهت جلسة الدخول.')
+  if (!file) return null
+  if (file.size > 100 * 1024 * 1024) throw new Error('حجم كل مرفق يجب ألا يتجاوز 100 MB.')
+  if (!/\.(png|jpe?g|gif|webp|bmp|mp4|webm|mov|pdf|docx?|xlsx?|pptx?|od[tp])$/i.test(file.name)) throw new Error('نوع الملف غير مدعوم. استخدم صورة أو فيديو MP4/WEBM/MOV أو PDF أو ملف Office.')
+  const ext = file.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || 'bin'
+  const path = `${profile.id}/${crypto.randomUUID()}.${ext}`
+  const bucket = 'ministry-correspondence'
+  const { error: uploadError } = await db().storage.from(bucket).upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
+  if (uploadError) throw uploadError
+  const { data, error } = await db().from('school_event_attachments').insert({ event_id: eventId, file_name: file.name, storage_path: path, mime_type: file.type || null, size_bytes: file.size }).select().single()
+  if (error) { await db().storage.from(bucket).remove([path]); throw error }
+  return data
+}
+
+export async function getSchoolEventAttachmentUrl(path) {
+  const { data, error } = await db().storage.from('ministry-correspondence').createSignedUrl(path, 600)
+  if (error) throw error
+  return data.signedUrl
+}
+
+export async function openSchoolEventAttachment(path) {
+  const url = await getSchoolEventAttachmentUrl(path)
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+export async function deleteSchoolEventAttachment(attachment) {
+  const { error: storageError } = await db().storage.from('ministry-correspondence').remove([attachment.storage_path])
+  if (storageError) throw storageError
+  const { error } = await db().from('school_event_attachments').delete().eq('id', attachment.id)
+  if (error) throw error
+}
+
+export async function deleteSchoolEvent(eventId) {
+  const { data: attachments, error: readError } = await db().from('school_event_attachments').select('storage_path').eq('event_id', eventId)
+  if (readError) throw readError
+  if (attachments?.length) {
+    const { error: storageError } = await db().storage.from('ministry-correspondence').remove(attachments.map(x => x.storage_path))
+    if (storageError) throw storageError
+  }
+  const { error } = await db().from('school_events').delete().eq('id', eventId)
+  if (error) throw error
+}
+
+export async function listSchoolGrades(schoolId){
+  let q=db().from('grades').select('id,name,sort_order,school_id,directorate_id').order('sort_order').order('name')
+  if(schoolId) q=q.eq('school_id',schoolId)
+  const {data,error}=await q
+  if(error) throw error
+  return data||[]
+}
+export async function createSchoolGrade({name,school_id,directorate_id,sort_order=0}){
+  const {data,error}=await db().from('grades').insert({name:name.trim(),school_id,directorate_id,sort_order}).select().single()
+  if(error) throw error
+  return data
+}
+export async function updateSchoolGrade(id,payload){
+  const {data,error}=await db().from('grades').update({name:payload.name.trim(),sort_order:payload.sort_order}).eq('id',id).select().single()
+  if(error) throw error
+  return data
+}
+export async function deleteSchoolGrade(id){
+  const {error}=await db().from('grades').delete().eq('id',id)
+  if(error) throw error
+}
+export async function createSchoolSection({name,school_id,grade_id}){
+  const {data,error}=await db().from('sections').insert({name:name.trim(),school_id,grade_id}).select().single()
+  if(error) throw error
+  return data
+}
+export async function updateSchoolSection(id,payload){
+  const {data,error}=await db().from('sections').update({name:payload.name.trim()}).eq('id',id).select().single()
+  if(error) throw error
+  return data
+}
+export async function deleteSchoolSection(id){
+  const {error}=await db().from('sections').delete().eq('id',id)
+  if(error) throw error
+}
+
+export async function uploadParliamentAchievementAttachment(file) {
+  const profile = await currentProfile();
+  if (!profile?.id) throw new Error('انتهت جلسة الدخول.');
+  if (!file) return null;
+  if (file.size > 10 * 1024 * 1024) throw new Error('حجم الملف يجب ألا يتجاوز 10 MB.');
+  const allowed = /\.(png|jpe?g|gif|webp|bmp|pdf|docx?|xlsx?|pptx?|od[tp])$/i;
+  if (!allowed.test(file.name)) throw new Error('نوع الملف غير مدعوم. أرفق صورة أو ملف Office أو PDF.');
+  // Use the same single-folder object-key shape as the working ministry-correspondence uploads.
+  // Keep the original filename only as metadata; never place user-supplied filename characters in the storage key.
+  const extension = file.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || 'bin';
+  const path = `${profile.id}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await db().storage.from('ministry-correspondence').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+  if (error) throw error;
+  return { file_name: file.name, storage_path: path, mime_type: file.type || null, size_bytes: file.size, created_at: new Date().toISOString() };
+}
+
+export async function openParliamentAchievementAttachment(path) {
+  const { data, error } = await db().storage.from('ministry-correspondence').createSignedUrl(path, 600);
+  if (error) throw error;
+  window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+}
+
+export async function getParliamentAchievementAttachmentUrl(path) {
+  if (!path) throw new Error('مسار المرفق غير متوفر.');
+  const { data, error } = await db().storage.from('ministry-correspondence').createSignedUrl(path, 60 * 30);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+export async function deleteParliamentAchievementAttachment(path) {
+  if (!path) return;
+  const { error } = await db().storage.from('ministry-correspondence').remove([path]);
+  if (error) throw error;
+}
 
 export async function listSchoolTeachers(){
   const profile=await currentProfile()
@@ -1107,28 +1364,28 @@ export async function importStudentsFromExcel(rows) {
   if(!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة.')
   if(!Array.isArray(rows)||!rows.length) throw new Error('لا توجد بيانات للاستيراد.')
 
-  const names=rows.map(r=>normalizeStudentName(r.full_name))
+  const names=rows.map(r=>`${normalizeStudentName(r.full_name)}::${r.school_year_id||''}`)
   if(names.some(n=>!n)) throw new Error('يوجد اسم طالب فارغ.')
   if(new Set(names).size!==names.length)
     throw new Error('يوجد اسم مكرر داخل ملف Excel. أوقفنا الاستيراد.')
 
   const {data:existing,error:checkError}=await db()
     .from('students')
-    .select('id,full_name')
+    .select('id,full_name,school_year_id')
     .eq('school_id',profile.school_id)
 
   if(checkError) throw checkError
 
   const byName=new Map()
   for(const s of existing||[]) {
-    const key=normalizeStudentName(s.full_name)
+    const key=`${normalizeStudentName(s.full_name)}::${s.school_year_id}`
     if(!byName.has(key)) byName.set(key,[])
     byName.get(key).push(s)
   }
 
   // فحص جميع الأسماء قبل بدء التعديل
   for(const row of rows) {
-    const matches=byName.get(normalizeStudentName(row.full_name))||[]
+    const matches=byName.get(`${normalizeStudentName(row.full_name)}::${row.school_year_id}`)||[]
     if(matches.length>1) {
       throw new Error(`الاسم «${row.full_name}» موجود أكثر من مرة في المدرسة. لم يتم تحديثه.`)
     }
@@ -1141,7 +1398,7 @@ export async function importStudentsFromExcel(rows) {
   let updated=0
 
   for(const row of rows) {
-    const key=normalizeStudentName(row.full_name)
+    const key=`${normalizeStudentName(row.full_name)}::${row.school_year_id}`
     const matches=byName.get(key)||[]
 
     const payload={
@@ -1171,7 +1428,7 @@ export async function importStudentsFromExcel(rows) {
       if(error) throw error
 
       studentId=created.id
-      byName.set(key,[{id:studentId,full_name:payload.full_name}])
+      byName.set(key,[{id:studentId,full_name:payload.full_name,school_year_id:payload.school_year_id}])
       inserted++
     }
 
@@ -1329,263 +1586,49 @@ export async function deleteMinistryCorrespondence(id) {
   if (error) throw error;
 }
 
+export async function openMinistryCorrespondenceAttachment(path) {
+  if (!path) throw new Error('لا يوجد مرفق.')
+  const { data, error } = await db().storage
+    .from('ministry-correspondence')
+    .createSignedUrl(path, 600)
+  if (error) throw error
+  if (!data?.signedUrl) throw new Error('تعذر فتح المرفق.')
+  window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
+}
+
 export async function addMinistryCorrespondenceAttachment(correspondenceId, file) {
   const profile = await currentProfile();
   if (!profile?.id) throw new Error('انتهت جلسة الدخول.');
   if (!file) return;
+  if (!correspondenceId) throw new Error('المراسلة غير محددة.');
   if (file.size > 10 * 1024 * 1024) throw new Error('حجم الملف يجب ألا يتجاوز 10 MB.');
-  const safeName = file.name.replace(/[^\w.\-\u0600-\u06FF ]/g, '_');
-  const path = `${profile.id}/${crypto.randomUUID()}-${safeName}`;
-  const { error: uploadError } = await db().storage.from('ministry-correspondence').upload(path, file, { contentType: file.type || 'application/octet-stream' });
+
+  const ext = file.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || 'bin';
+  const path = `${profile.id}/${crypto.randomUUID()}.${ext}`;
+
+  const { error: uploadError } = await db().storage
+    .from('ministry-correspondence')
+    .upload(path, file, {
+      contentType: file.type || 'application/octet-stream',
+      upsert: false
+    });
+
   if (uploadError) throw uploadError;
+
   const { error } = await db().from('ministry_correspondence_attachments').insert({
-    correspondence_id: correspondenceId, file_name: file.name, storage_path: path,
-    mime_type: file.type || null, size_bytes: file.size
+    correspondence_id: correspondenceId,
+    file_name: file.name,
+    storage_path: path,
+    mime_type: file.type || null,
+    size_bytes: file.size
   });
+
   if (error) {
     await db().storage.from('ministry-correspondence').remove([path]);
     throw error;
   }
 }
 
-export async function openMinistryCorrespondenceAttachment(path) {
-  const { data, error } = await db().storage.from('ministry-correspondence').createSignedUrl(path, 600);
-  if (error) throw error;
-  window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-}
-
-// Parliament achievements supporting files use the existing private correspondence storage bucket.
-export async function uploadParliamentAchievementAttachment(file) {
-  const profile = await currentProfile();
-  if (!profile?.id) throw new Error('انتهت جلسة الدخول.');
-  if (!file) return null;
-  if (file.size > 10 * 1024 * 1024) throw new Error('حجم الملف يجب ألا يتجاوز 10 MB.');
-  const allowed = /\.(png|jpe?g|gif|webp|bmp|pdf|docx?|xlsx?|pptx?|od[tp])$/i;
-  if (!allowed.test(file.name)) throw new Error('نوع الملف غير مدعوم. أرفق صورة أو ملف Office أو PDF.');
-  // Use the same single-folder object-key shape as the working ministry-correspondence uploads.
-  // Keep the original filename only as metadata; never place user-supplied filename characters in the storage key.
-  const extension = file.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || 'bin';
-  const path = `${profile.id}/${crypto.randomUUID()}.${extension}`;
-  const { error } = await db().storage.from('ministry-correspondence').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
-  if (error) throw error;
-  return { file_name: file.name, storage_path: path, mime_type: file.type || null, size_bytes: file.size, created_at: new Date().toISOString() };
-}
-
-export async function openParliamentAchievementAttachment(path) {
-  const { data, error } = await db().storage.from('ministry-correspondence').createSignedUrl(path, 600);
-  if (error) throw error;
-  window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
-}
-
-export async function getParliamentAchievementAttachmentUrl(path) {
-  if (!path) throw new Error('مسار المرفق غير متوفر.');
-  const { data, error } = await db().storage.from('ministry-correspondence').createSignedUrl(path, 60 * 30);
-  if (error) throw error;
-  return data.signedUrl;
-}
-
-export async function deleteParliamentAchievementAttachment(path) {
-  if (!path) return;
-  const { error } = await db().storage.from('ministry-correspondence').remove([path]);
-  if (error) throw error;
-}
-
-
-// Focused individual interview files (one file per student per academic year)
-export async function listFocusedInterviewFiles(schoolYearId='', schoolId=''){
-  let q=db().from('focused_interview_student_files').select('*, focused_interview_reviews(*)').order('created_at',{ascending:false})
-  if(schoolYearId) q=q.eq('school_year_id',schoolYearId)
-  if(schoolId) q=q.eq('school_id',schoolId)
-  const {data,error}=await q
-  if(error) throw error
-  return data||[]
-}
-export async function createFocusedInterviewFile(payload){
-  const user=await currentUser(); if(!user) throw new Error('انتهت جلسة الدخول.')
-  const profile=await currentProfile(); if(!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
-  const {data,error}=await db().from('focused_interview_student_files').insert({counselor_id:user.id,school_id:profile.school_id,...payload}).select().single()
-  if(error) throw error
-  return data
-}
-export async function addFocusedInterviewReview(payload){
-  const {data,error}=await db().from('focused_interview_reviews').insert(payload).select().single()
-  if(error) throw error
-  return data
-}
-
-
-export async function listSchoolGrades(schoolId){
-  let q=db().from('grades').select('id,name,sort_order,school_id,directorate_id').order('sort_order').order('name')
-  if(schoolId) q=q.eq('school_id',schoolId)
-  const {data,error}=await q
-  if(error) throw error
-  return data||[]
-}
-export async function createSchoolGrade({name,school_id,directorate_id,sort_order=0}){
-  const {data,error}=await db().from('grades').insert({name:name.trim(),school_id,directorate_id,sort_order}).select().single()
-  if(error) throw error
-  return data
-}
-export async function updateSchoolGrade(id,payload){
-  const {data,error}=await db().from('grades').update({name:payload.name.trim(),sort_order:payload.sort_order}).eq('id',id).select().single()
-  if(error) throw error
-  return data
-}
-export async function deleteSchoolGrade(id){
-  const {error}=await db().from('grades').delete().eq('id',id)
-  if(error) throw error
-}
-export async function createSchoolSection({name,school_id,grade_id}){
-  const {data,error}=await db().from('sections').insert({name:name.trim(),school_id,grade_id}).select().single()
-  if(error) throw error
-  return data
-}
-export async function updateSchoolSection(id,payload){
-  const {data,error}=await db().from('sections').update({name:payload.name.trim()}).eq('id',id).select().single()
-  if(error) throw error
-  return data
-}
-export async function deleteSchoolSection(id){
-  const {error}=await db().from('sections').delete().eq('id',id)
-  if(error) throw error
-}
-
-export async function createStudentTransferRequest(payload) {
-  const user = await currentUser()
-  if (!user?.id) throw new Error('انتهت جلسة الدخول.')
-  const profile = await currentProfile()
-  if (!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة حالية.')
-  const { data, error } = await db().from('student_transfer_requests').insert({
-    student_id: payload.student_id,
-    school_year_id: payload.school_year_id || null,
-    from_school_id: profile.school_id,
-    to_school_id: payload.to_school_id,
-    from_grade_id: payload.from_grade_id || null,
-    from_section_id: payload.from_section_id || null,
-    requested_by: user.id,
-    status: 'pending'
-  }).select().single()
-  if (error) throw error
-  return data
-}
-
-
-// Incoming student transfer requests for the current receiving school.
-export async function listIncomingStudentTransferRequests() {
-  const profile = await currentProfile()
-  if (!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة.')
-  const { data, error } = await db()
-    .from('student_transfer_requests')
-    .select('*, students(id,full_name,student_code,national_id,grades(name),sections(name)), from_school:schools!student_transfer_requests_from_school_id_fkey(id,name,directorates(name)), to_school:schools!student_transfer_requests_to_school_id_fkey(id,name,directorates(name))')
-    .eq('to_school_id', profile.school_id)
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return data || []
-}
-
-export async function decideStudentTransferRequest({ requestId, decision, gradeId = null, sectionId = null, note = null }) {
-  const rpcName = decision === 'accepted' ? 'accept_student_transfer_request' : 'reject_student_transfer_request'
-  const args = decision === 'accepted'
-    ? { p_request_id: requestId, p_grade_id: gradeId, p_section_id: sectionId }
-    : { p_request_id: requestId, p_note: note }
-  const { data, error } = await db().rpc(rpcName, args)
-  if (error) throw error
-  return data
-}
-
-export async function listInterviewRecords(person='مدير المدرسة'){
-  const profile=await currentProfile()
-  if(!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
-
-  let query=db().from('interviews')
-    .select('*')
-    .eq('school_id',profile.school_id)
-
-  if(person==='مدير المدرسة'){
-    query=query.eq('consultation_type','مقابلة')
-  }else{
-    query=query.eq('person',person)
-  }
-
-  const {data,error}=await query
-    .order('interview_date',{ascending:false})
-    .order('created_at',{ascending:false})
-
-  if(error) throw error
-  return data||[]
-}
-
-// سجل الفعاليات المستقل
-export async function listSchoolEvents(schoolYearId='', semesterId='') {
-  const profile = await currentProfile()
-  if (!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
-  let query = db().from('school_events').select('*, school_event_attachments(*)').eq('school_id', profile.school_id).order('event_date', { ascending: false }).order('created_at', { ascending: false })
-  if (schoolYearId) query = query.eq('school_year_id', schoolYearId)
-  if (semesterId) query = query.eq('semester_id', semesterId)
-  const { data, error } = await query
-  if (error) throw error
-  return data || []
-}
-
-export async function saveSchoolEvent(payload, eventId=null) {
-  const user = await currentUser()
-  const profile = await currentProfile()
-  if (!user?.id || !profile?.school_id) throw new Error('انتهت الجلسة أو لم يتم ربط الحساب بمدرسة.')
-  const values = { ...payload, updated_at: new Date().toISOString(), counselor_id: user.id, school_id: profile.school_id, manager_name: profile.manager_name || null, counselor_name: profile.full_name || null, directorate_id: profile.directorate_id || profile.schools?.directorate_id || null }
-  const result = eventId
-    ? await db().from('school_events').update(values).eq('id', eventId).eq('counselor_id', user.id).select().single()
-    : await db().from('school_events').insert(values).select().single()
-  if (result.error) throw result.error
-  return result.data
-}
-
-export async function uploadSchoolEventAttachment(eventId, file) {
-  const profile = await currentProfile()
-  if (!profile?.id) throw new Error('انتهت جلسة الدخول.')
-  if (!file) return null
-  if (file.size > 100 * 1024 * 1024) throw new Error('حجم كل مرفق يجب ألا يتجاوز 100 MB.')
-  if (!/\.(png|jpe?g|gif|webp|bmp|mp4|webm|mov|pdf|docx?|xlsx?|pptx?|od[tp])$/i.test(file.name)) throw new Error('نوع الملف غير مدعوم. استخدم صورة أو فيديو MP4/WEBM/MOV أو PDF أو ملف Office.')
-  const ext = file.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || 'bin'
-  const path = `${profile.id}/${crypto.randomUUID()}.${ext}`
-  const bucket = 'ministry-correspondence'
-  const { error: uploadError } = await db().storage.from(bucket).upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })
-  if (uploadError) throw uploadError
-  const { data, error } = await db().from('school_event_attachments').insert({ event_id: eventId, file_name: file.name, storage_path: path, mime_type: file.type || null, size_bytes: file.size }).select().single()
-  if (error) { await db().storage.from(bucket).remove([path]); throw error }
-  return data
-}
-
-export async function getSchoolEventAttachmentUrl(path) {
-  const { data, error } = await db().storage.from('ministry-correspondence').createSignedUrl(path, 600)
-  if (error) throw error
-  return data.signedUrl
-}
-
-export async function openSchoolEventAttachment(path) {
-  const url = await getSchoolEventAttachmentUrl(path)
-  window.open(url, '_blank', 'noopener,noreferrer')
-}
-
-export async function deleteSchoolEventAttachment(attachment) {
-  const { error: storageError } = await db().storage.from('ministry-correspondence').remove([attachment.storage_path])
-  if (storageError) throw storageError
-  const { error } = await db().from('school_event_attachments').delete().eq('id', attachment.id)
-  if (error) throw error
-}
-
-export async function deleteSchoolEvent(eventId) {
-  const { data: attachments, error: readError } = await db().from('school_event_attachments').select('storage_path').eq('event_id', eventId)
-  if (readError) throw readError
-  if (attachments?.length) {
-    const { error: storageError } = await db().storage.from('ministry-correspondence').remove(attachments.map(x => x.storage_path))
-    if (storageError) throw storageError
-  }
-  const { error } = await db().from('school_events').delete().eq('id', eventId)
-  if (error) throw error
-}
-
-
-// مرفقات الاستبيان القبلي والبعدي
 const GROUP_ASSESSMENT_BUCKET = 'group-assessment-attachments'
 
 export async function uploadGroupAssessmentAttachment(file, kind) {
@@ -1600,11 +1643,7 @@ export async function uploadGroupAssessmentAttachment(file, kind) {
     throw new Error('نوع الملف غير مدعوم. استخدم PDF أو Office أو صورة.')
   }
 
-  const safeName = file.name
-    .normalize('NFC')
-    .replace(/[^\w.\-\u0600-\u06FF ]/g, '_')
-    .replace(/\s+/g, '_')
-  const path = `${profile.id}/${kind}/${crypto.randomUUID()}-${safeName}`
+  const path = `${profile.id}/${kind}/${crypto.randomUUID()}.${ext}`
 
   const { error } = await db().storage
     .from(GROUP_ASSESSMENT_BUCKET)
@@ -1619,7 +1658,8 @@ export async function uploadGroupAssessmentAttachment(file, kind) {
     file_name: file.name,
     storage_path: path,
     mime_type: file.type || null,
-    size_bytes: file.size
+    size_bytes: file.size,
+    created_at: new Date().toISOString()
   }
 }
 

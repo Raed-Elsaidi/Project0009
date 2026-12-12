@@ -36,8 +36,8 @@ export default function SchoolData(){
  const refresh=async()=>{if(!schoolId)return;try{const [g,ss,t]=await Promise.all([listSchoolGrades(schoolId),listSectionsBySchool(schoolId),listSchoolTeachers(schoolId)]);setGrades(g);setSections(ss);setTeachers(t)}catch(e){setError(e.message)}}
 
  const saveTeacher=async()=>{
-  if(!school||!teacherForm.fullName.trim()||!teacherForm.specialization.trim()){
-   setError('أدخل اسم المعلم والتخصص.');return
+  if(!school||!teacherForm.fullName.trim()){
+   setError('أدخل اسم المعلم.');return
   }
   setBusy(true);setError('')
   try{
@@ -96,7 +96,7 @@ export default function SchoolData(){
           {admin&&<>
             <div className="form-grid two">
               <Input label="اسم المعلم" value={teacherForm.fullName} onChange={e=>setTeacherForm({...teacherForm,fullName:e.target.value})} placeholder="الاسم الكامل"/>
-              <Input label="التخصص" value={teacherForm.specialization} onChange={e=>setTeacherForm({...teacherForm,specialization:e.target.value})} placeholder="مثال: لغة عربية"/>
+              <Input label="التخصص (اختياري)" value={teacherForm.specialization} onChange={e=>setTeacherForm({...teacherForm,specialization:e.target.value})} placeholder="مثال: لغة عربية"/>
             </div>
             <div className="row-actions">
               <Button loading={busy} onClick={saveTeacher}><Plus size={16}/>{editTeacher?'حفظ تعديل المعلم':'إضافة معلم'}</Button>

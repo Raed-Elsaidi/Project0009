@@ -17,7 +17,7 @@ export default function OfficialDocumentHeader({profile}){
    </div>
   </header>
   <div className="official-header-school-info" dir="rtl">
-   <div>مديرية التربية والتعليم — {directorateName}</div>
+   <div>وزارة التربية والتعليم - {directorateName}</div>
    <div>{schoolName}</div>
   </div>
   <div className="official-doc-rule unified-official-rule"/>

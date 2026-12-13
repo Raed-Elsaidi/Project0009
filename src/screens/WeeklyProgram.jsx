@@ -56,7 +56,7 @@ const routeFor={
  'فعاليات':'/activities',
  'اجتماع برلمان':'/official-forms/parliament-team-meetings',
  'تدريب برلمان':'/official-forms/parliament-team-meetings',
- 'استشارة طلبة':'/official-forms/student-consultations',
+ 'استشارة طلبة':'/official-forms/consultations-monitor',
  'مقابلة فردية مركزة':'/focused-interviews',
  'دراسة الحالة':'/official-forms/case-study',
  'ملف ساخن':'/hot-cases',

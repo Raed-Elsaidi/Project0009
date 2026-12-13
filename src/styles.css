@@ -4667,3 +4667,15 @@ body{
   line-height: 1.4 !important;
   margin: 12px 0 !important;
 }
+
+/* Parliament plan: match preview table header to the close button background. */
+.parliament-plan-preview-table thead th {
+  background: #f4e8ca !important;
+}
+
+/* Parliament forms: unified preview header background */
+.parliament-members-preview-table thead th,
+.parliament-team-meetings-preview thead th,
+.parliament-achievements-preview thead th {
+  background: #f4e8ca !important;
+}

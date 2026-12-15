@@ -146,10 +146,11 @@ function AnnualOutputActivityTable({rows=[],onChange,readOnly=false}){
  </section>
 }
 
-export default function GenericOfficialForm({config,title,profile,academic,form,students=[],grades=[],sections=[],teachers=[],onChange,onShowPreview,onSave}){
+export default function GenericOfficialForm({config,title,profile,academic,form,students=[],grades=[],sections=[],teachers=[],onChange,onShowPreview,onSave,onAddGroupSession,groupSessionRecords=[]}){
  const [goalDialog,setGoalDialog]=React.useState(null)
  const [goalDraft,setGoalDraft]=React.useState({goal:'',outputs:['','','']})
  const [notice,setNotice]=React.useState(null)
+ const isGroupSessionSummary=config===FORM_CONFIGS['group-session-summary']
  const isMeetingForm=config?.meetingForm===true
  const isPrincipalMeeting=config?.principalMeeting===true
  const isTeacherMeeting=config?.teacherMeeting===true
@@ -524,7 +525,26 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
 {!students.some(st=>(st.full_name||'').toLowerCase().includes(studentSearch.trim().toLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}
 </div>}</div>:inputFor(f,form.values?.[f],v=>onChange({...form,values:{...(form.values||{}),[f]:v}}))}</React.Fragment>)}</div>}
     <div className="official-signature-row"><div><span>اسم المرشد التربوي</span><strong>{profile?.full_name||'—'}</strong><span>اسم المدير</span><strong>{profile?.manager_name||'—'}</strong></div><div><span>التوقيع</span><div className="official-signature-script">{profile?.signature||profile?.full_name||'التوقيع'}</div></div></div>
-    <div className="meeting-entry-actions"><Button onClick={saveWithNotice}><Save size={16}/> حفظ البيانات</Button><Button variant="secondary" onClick={onShowPreview}><Eye size={16}/> عرض النموذج الرسمي</Button></div>
+    <div className="meeting-entry-actions">
+<Button onClick={saveWithNotice}><Save size={16}/> حفظ البيانات</Button>
+<Button variant="secondary" onClick={onShowPreview}><Eye size={16}/> عرض النموذج الرسمي</Button>
+{isGroupSessionSummary&&<Button onClick={onAddGroupSession} disabled={!onAddGroupSession}><Plus size={16}/> إضافة جلسة</Button>}
+</div>
+{isGroupSessionSummary&&<section style={{marginTop:20,padding:16,border:'1px solid #dce8e3',borderRadius:14,background:'#fbfdfc',direction:'rtl'}}>
+<h3 style={{margin:'0 0 12px',color:'#075b57'}}>سجلات الجلسات ({groupSessionRecords.length})</h3>
+{groupSessionRecords.length===0?<p style={{margin:0,color:'#777'}}>لا توجد جلسات محفوظة حتى الآن.</p>:
+<div style={{display:'grid',gap:9}}>{[...groupSessionRecords].map((record,index)=>{
+const values=record?.form_data?.values||{};
+const sessionNumber=values['المجموعة العلاجية رقم']||`الجلسة ${index+1}`;
+const topic=values['موضوع الجلسة']||values['المشكلة']||'بدون عنوان';
+const date=values['التاريخ']||record.created_at||record.updated_at||'';
+return <div key={record.id} style={{padding:12,border:'1px solid #e5ece8',borderRadius:10,background:'#fff'}}>
+<strong style={{display:'block',color:'#075b57'}}>{sessionNumber}</strong>
+<span style={{display:'block',marginTop:4,fontSize:13}}>{topic}</span>
+<span style={{display:'block',marginTop:4,fontSize:11,color:'#777'}}>تاريخ الحفظ: {date?String(date).slice(0,10):'غير محدد'}</span>
+</div>
+})}</div>}
+</section>}
    </div>
    {goalDialog&&<div role="presentation" style={{position:'fixed',inset:0,zIndex:99999,background:'rgba(0,0,0,.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:18}}>
     <div role="dialog" aria-modal="true" style={{background:'#fffaf0',borderRadius:18,padding:22,width:'min(560px,100%)',maxHeight:'85vh',overflowY:'auto',boxShadow:'0 18px 60px rgba(0,0,0,.3)',direction:'rtl'}}>

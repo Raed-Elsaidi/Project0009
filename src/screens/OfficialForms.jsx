@@ -383,7 +383,7 @@ useEffect(()=>{
 
 useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-members','parliament-team-training','hot-case-notice'].includes(id)||!profile?.school_id){setStudents([]);return}try{const rows=id==='parliament-members'?await listParliamentStudents(profile.school_id):['consultations-monitor','hot-case-notice'].includes(id)?await listConsultationStudents(profile.school_id):await listStudents(profile.school_id);if(alive)setStudents(rows||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل قائمة الطلاب.'))}})();return()=>{alive=false}},[id,profile?.school_id])
 
- useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training','hot-cases-monitor'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}try{const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id);if(alive)setMeetingRecords(records||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل السجلات المحفوظة.'))}})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
+ useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training','hot-cases-monitor','group-session-summary'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}try{const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id);if(alive)setMeetingRecords(records||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل السجلات المحفوظة.'))}})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
 
  useEffect(()=>{
 
@@ -1467,6 +1467,51 @@ const createNewPrincipalMeeting=()=>{
 
   }
 
+ const addGroupSession=async()=>{
+  if(id!=='group-session-summary')return;
+  if(!profile?.school_id){setError('تعذر تحديد المدرسة.');return}
+  const formToSave={
+   ...form,
+   _document_snapshot:form?._document_snapshot||{
+    counselor_name:profile?.full_name||'',
+    manager_name:profile?.manager_name||'',
+    school_name:profile?.schools?.name||'',
+    captured_at:new Date().toISOString()
+   }
+  };
+  try{
+   const saved=await saveOfficialFormRecord({
+    formId:id,
+    profile,
+    form:formToSave,
+    recordId:null
+   });
+   if(!saved?.id)throw new Error('لم يصل تأكيد حفظ الجلسة من قاعدة البيانات.');
+   const records=await listOfficialFormRecords(
+    [id],
+    formToSave.school_year_id||'',
+    formToSave.semester_id||'',
+    profile.school_id
+   );
+   if(!(records||[]).some(record=>String(record.id)===String(saved.id))){
+    throw new Error('تم إرسال الحفظ، لكن لم يظهر السجل عند التحقق. لم نفرّغ الحقول.');
+   }
+   setMeetingRecords(records);
+   setForm({
+    ...initial,
+    school_year_id:formToSave.school_year_id||'',
+    semester_id:formToSave.semester_id||'',
+    values:{}
+   });
+   setActiveMeetingRecordId(null);
+   setViewingHistorical(false);
+   setError('');
+   setNotice('تم حفظ الجلسة وإضافتها كسجل مستقل بنجاح.');
+  }catch(e){
+   setError(getArabicError(e,'تعذر حفظ الجلسة في قاعدة البيانات.'));
+  }
+ };
+
  const databaseRecordDate=record=>record?.form_data?.values?.['التاريخ']||record?.form_data?.values?.['تاريخ فتح الحالة']||record?.form_data?.values?.['تاريخ التسرب']||record?.form_data?.rows?.[0]?.['التاريخ']||record?.created_at||record?.updated_at||''
 
  const sortedMeetingRecords=[...meetingRecords].sort((a,b)=>String(databaseRecordDate(b)).localeCompare(String(databaseRecordDate(a))))
@@ -1938,7 +1983,7 @@ if(loading)return previewOnly?<div className="meeting-preview-overlay"><div clas
 
 </div>}
 
-{id==='group-counseling-plan'?<GroupCounselingPlan formId={id}/>:id==='group-session-details'?<GroupAssessment/>:isGuidanceFollowup?<GuidanceMeetingsFollowupEntry meetingLabel={id==='career-guidance-followup'?'لقاءات التوجيه المهني':'لقاءات التوجيه الجمعي'} profile={documentProfile} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} allowAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupEntry profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} today={today} onShowPreview={()=>setShowPreview(true)} onSave={save}/>:id==='semester-report'?<SemesterReportCounts academic={academic} profile={documentProfile}/>:id==='parliament-team-training'?<ParliamentTeamTraining profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} meetingNumber={activeMeetingRecordId?(Number(form.values?.meeting_number)||1):meetingRecords.length+1}/>:<GenericOfficialForm config={config} title={title} profile={documentProfile} academic={academicView} form={form} onChange={(viewingHistorical&&['hot-cases-monitor','hot-case-notice','hot-cases-school','hot-cases-directorate'].includes(id))?()=>{}:viewingHistorical?()=>{}:handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={viewingHistorical?()=>{}:save} teachers={teachers} students={students} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections}/> }
+{id==='group-counseling-plan'?<GroupCounselingPlan formId={id}/>:id==='group-session-details'?<GroupAssessment/>:isGuidanceFollowup?<GuidanceMeetingsFollowupEntry meetingLabel={id==='career-guidance-followup'?'لقاءات التوجيه المهني':'لقاءات التوجيه الجمعي'} profile={documentProfile} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} allowAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupEntry profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} today={today} onShowPreview={()=>setShowPreview(true)} onSave={save}/>:id==='semester-report'?<SemesterReportCounts academic={academic} profile={documentProfile}/>:id==='parliament-team-training'?<ParliamentTeamTraining profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} meetingNumber={activeMeetingRecordId?(Number(form.values?.meeting_number)||1):meetingRecords.length+1}/>:<GenericOfficialForm config={config} title={title} profile={documentProfile} academic={academicView} form={form} onChange={(viewingHistorical&&['hot-cases-monitor','hot-case-notice','hot-cases-school','hot-cases-directorate'].includes(id))?()=>{}:viewingHistorical?()=>{}:handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={viewingHistorical?()=>{}:save} teachers={teachers} students={students} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} onAddGroupSession={id==='group-session-summary'?addGroupSession:undefined} groupSessionRecords={id==='group-session-summary'?meetingRecords:[]}/> }
 
   </section></div>
 

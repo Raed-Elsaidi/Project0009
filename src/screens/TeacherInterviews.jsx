@@ -50,7 +50,9 @@ export default function TeacherInterviews(){
  const[notice,setNotice]=useState('')
 
  const refresh=async()=>{
+  console.log('[SCREEN DEBUG] refresh started')
   const rows=await listTeacherMeetings()
+  console.log('[SCREEN DEBUG] meetings loaded:', rows?.length, rows)
   setRecords(rows)
   return rows
  }
@@ -60,12 +62,17 @@ export default function TeacherInterviews(){
   ;(async()=>{
    try{
     const p=await currentProfile()
-    const [a,t]=await Promise.all([
-     listActiveAcademicData(),
-     listSchoolTeachers(p?.school_id)
-    ])
+    const a = await listActiveAcademicData()
+    let t = []
+    try {
+     t = await listSchoolTeachers(p?.school_id)
+    } catch (teacherError) {
+     console.error('[TEACHERS LOAD ERROR]', teacherError)
+     if (p?.role !== 'DIRECTORATE') throw teacherError
+    }
     if(!alive)return
     setProfile(p)
+
     setAcademic(a)
     setTeachers(t)
 
@@ -103,7 +110,11 @@ export default function TeacherInterviews(){
     }
 
     if(alive)setForm(next)
-    await refresh()
+    const loadedRows = await refresh()
+    if (p.role === 'DIRECTORATE') {
+      setHistoryOpen(true)
+      setNotice(`نتيجة الفحص: الدور ${p.role} | القسم ${p.directorate_id || 'غير محدد'} | عدد السجلات ${loadedRows.length}`)
+    }
    }catch(e){
     if(alive)setError(getArabicError(e, 'تعذر تحميل مقابلات المعلمين.'))
    }finally{
@@ -228,14 +239,15 @@ export default function TeacherInterviews(){
  }
 
  return <Page title="مقابلات معلم/ة" sub="توثيق مقابلات معلمي المدرسة في سجلات مستقلة.">
-  {notice&&<div className="meeting-preview-overlay"><div style={{background:'#fff',padding:28,borderRadius:18,textAlign:'center'}}><h3>تم الحفظ ✓</h3><p>{notice}</p><Button onClick={()=>setNotice('')}>حسنًا</Button></div></div>}
+  {notice&&notice.startsWith('نتيجة الفحص:')&&<div style={{padding:14,margin:12,background:'#fff3cd',border:'1px solid #e0bd63',borderRadius:10,direction:'rtl',color:'#333'}}>{notice}</div>}
+    {notice&&!notice.startsWith('نتيجة الفحص:')&&<div className="meeting-preview-overlay"><div style={{background:'#fff',padding:28,borderRadius:18,textAlign:'center'}}><h3>تم الحفظ ✓</h3><p>{notice}</p><Button onClick={()=>setNotice('')}>حسنًا</Button></div></div>}
   {error&&<ErrorNotice>{error}</ErrorNotice>}
   {loading?<div className="loading">جارٍ تحميل السجلات...</div>:<>
    <Card>
     <div className="meeting-entry-actions principal-interview-actions" style={{marginTop:0,padding:'14px 18px',borderTop:0,display:'grid',gridTemplateColumns:'1fr',gap:14}}>
-     <Button block onClick={newInterview}><Plus size={19}/> مقابلة جديدة</Button>
+     {profile?.role !== 'DIRECTORATE' && <Button block onClick={newInterview}><Plus size={19}/> مقابلة جديدة</Button>}
      <Button block variant="secondary" onClick={()=>setHistoryOpen(true)}><History size={19}/> عرض سجل المقابلات ({records.length})</Button>
-     {historical&&<Button block variant="secondary" onClick={newInterview}>العودة لمقابلة جديدة</Button>}
+     {historical&&profile?.role !== 'DIRECTORATE'&&<Button block variant="secondary" onClick={newInterview}>العودة لمقابلة جديدة</Button>}
     </div>
 
     {historical&&<div className="official-auto-note">أنت تعرض مقابلة سابقة — العرض للقراءة فقط.</div>}
@@ -266,7 +278,7 @@ export default function TeacherInterviews(){
 
     <div className="principal-interview-bottom-actions" style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10,marginTop:0,transform:'translateY(-22px)'}}>
      <Button block onClick={()=>setPreview(true)}><Eye size={17}/> عرض النموذج الرسمي</Button>
-     {!historical&&<Button block variant="secondary" loading={saving} onClick={save}><Save size={17}/> حفظ المقابلة</Button>}
+     {!historical&&profile?.role !== 'DIRECTORATE'&&<Button block variant="secondary" loading={saving} onClick={save}><Save size={17}/> حفظ المقابلة</Button>}
     </div>
    </Card>
 

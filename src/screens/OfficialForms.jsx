@@ -7,7 +7,7 @@ import{Page,Card,Button,ErrorNotice}from'../components/UI'
 
 import{Maximize2,Printer,Save,X,Plus,History,Eye,Trash2,Edit}from'lucide-react'
 
-import{currentProfile,listActiveAcademicData,requireSemesterReportClient,listSchoolsByDirectorate,listStudents,listConsultationStudents,listParliamentStudents,getSchoolManagerName}from'../services/data'
+import{currentProfile,listActiveAcademicData,requireSemesterReportClient,listSchoolsByDirectorate,listStudents,listConsultationStudents,listParliamentStudents,getSchoolManagerName,listDirectorateInterviewRecords}from'../services/data'
 
 import{listOfficialFormRecords,saveOfficialFormRecord,deleteOfficialFormRecord,listSchoolTeachers}from'../services/officialFormsApi'
 
@@ -35,6 +35,12 @@ const forms=[
 
  ['meeting-followup','نموذج متابعة المقابلات',[1],'ملف المقابلات'],['meeting-summary','نموذج رصد المقابلات',[1],'ملف المقابلات'],['case-study','نموذج دراسة حالة',[2],'ملف شؤون الطلبة'],['hot-cases-monitor','نموذج رصد الحالات الساخنة',[3],'ملف شؤون الطلبة'],['hot-case-notice','نموذج إعلام عن ملف ساخن',[4],'ملف شؤون الطلبة'],['student-issues-monitor','نموذج رصد المشكلات وقضايا الطلبة داخل وخارج المدرسة',[5,6],'ملف شؤون الطلبة'],['student-consultations','نموذج المقابلات والاستشارات الطلابية',[6],'ملف الاستشارات'],['consultations-monitor','نموذج رصد الاستشارات والمقابلات الطلابية',[7],'ملف الاستشارات'],['repeated-absence','نموذج رصد حالات الغياب المتكرر',[8],'ملف الغياب'],['absence-followup','نموذج متابعة غياب الطالب',[9],'ملف الغياب'],['repeated-lateness','نموذج رصد التأخر الصباحي المتكرر',[9,10],'ملف التأخر الصباحي'],['lateness-followup','نموذج متابعة التأخر الصباحي المتكرر',[10],'ملف التأخر الصباحي'],['dropout-monitor','نموذج رصد حالات التسرب',[11,12],'ملف التسرب'],['dropout-followup','نموذج متابعة التسرب',[12],'ملف التسرب'],['hot-cases-school','نموذج رصد الحالات الساخنة الفصلي – المدرسة',[13],'الحالات الساخنة'],['hot-cases-directorate','نموذج رصد الحالات الساخنة الفصلي – المديرية',[14],'الحالات الساخنة'],['activities-monitor','نموذج رصد الأنشطة',[15],'ملف الأنشطة'],['visits','نموذج الزيارات',[15],'ملف الأنشطة'],['newsletters','نموذج النشرات الإرشادية',[16],'ملف الأنشطة'],['morning-radio','نموذج الإذاعة الصباحية',[17],'ملف الأنشطة'],['seminars-workshops','نموذج الندوات والمحاضرات وورش العمل',[18],'ملف الأنشطة'],['wall-magazine','نموذج مجلة الحائط',[19],'ملف الأنشطة'],['group-session-summary','نموذج تلخيص الجلسات الجماعية',[19],'ملف الإرشاد الجماعي'],['group-session-details','نموذج ملخص جلسات الإرشاد الجماعي للمجموعة',[20],'ملف الإرشاد الجماعي'],['group-counseling-plan','نموذج الإرشاد الجماعي',[],'ملف الإرشاد الجماعي'],['group-sessions-monitor','نموذج رصد عدد جلسات الإرشاد الجماعي',[21],'ملف الإرشاد الجماعي'],['guidance-meetings-followup','نموذج متابعة لقاءات التوجيه الجمعي',[22],'ملف التوجيه الجمعي'],['guidance-meetings-monitor','نموذج رصد لقاءات التوجيه الجمعي',[22],'ملف التوجيه الجمعي'],['weekly-program-form','نموذج البرنامج اليومي/الأسبوعي لعمل المرشد/ة التربوي/ة',[23],'الملف الإداري'],['annual-plan','نموذج الخطة السنوية المعتمدة',[24],'الملف الإداري'],['plan','نموذج الخطة',[25],'الملف الإداري'],['semester-report','التقرير الفصلي حول إنجازات العمل في الخطة',[26,27,28],'الملف الإداري'],['career-guidance-monitor','نموذج رصد لقاءات التوجيه المهني',[],'ملف التوجيه المهني'],['career-guidance-followup','نموذج متابعة لقاءات التوجيه المهني',[],'ملف التوجيه المهني'],['parliament-plan','خطة البرلمان',[],'ملف البرلمان'],['parliament-members','أسماء أعضاء البرلمان',[],'ملف البرلمان'],['parliament-team-meetings','اجتماعات فريق البرلمان',[],'ملف البرلمان'],['parliament-team-training','تدريب الفريق',[],'ملف البرلمان'],['parliament-achievements','إنجازات البرلمان',[],'ملف البرلمان'],['health-cases','نموذج رصد الحالات الصحية',[],'ملف الاستشارات'],['meeting-principal','نموذج اجتماعات مدير/ة المدرسة',[],'ملف الاجتماعات'],['meeting-teacher','نموذج اجتماعات المعلمين',[],'ملف الاجتماعات'],['meeting-parents','نموذج اجتماعات أولياء الأمور',[],'ملف الاجتماعات'],['posters','نموذج الملصقات الإرشادية',[],'ملف الأنشطة']
 
+]
+
+const DIRECTORATE_REPORT_FORM_IDS=[
+'case-study','hot-cases-monitor','hot-case-notice',
+'student-issues-monitor','student-consultations',
+'consultations-monitor','health-cases'
 ]
 
 const dayName=d=>{const x=new Date(`${d}T00:00:00`);return Number.isNaN(x.getTime())?'':['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][x.getDay()]}
@@ -149,7 +155,8 @@ export default function OfficialForms(){
 
  const[showPreview,setShowPreview]=useState(previewOnly),[notice,setNotice]=useState(''),[profile,setProfile]=useState(null),[academic,setAcademic]=useState({years:[],semesters:[],grades:[]}),[schoolSections,setSchoolSections]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('')
 
- const[activeMeetingRecordId,setActiveMeetingRecordId]=useState(null), [deleteTarget,setDeleteTarget]=useState(null),[meetingRecords,setMeetingRecords]=useState([]),[showMeetingHistory,setShowMeetingHistory]=useState(false),[viewingHistorical,setViewingHistorical]=useState(false)
+ const[directorateMeetingRecords,setDirectorateMeetingRecords]=useState([]);
+const[directorateFormRecords,setDirectorateFormRecords]=useState([]);const[activeMeetingRecordId,setActiveMeetingRecordId]=useState(null), [deleteTarget,setDeleteTarget]=useState(null),[meetingRecords,setMeetingRecords]=useState([]),[showMeetingHistory,setShowMeetingHistory]=useState(false),[viewingHistorical,setViewingHistorical]=useState(false)
 
  const[annualPlanRecordId,setAnnualPlanRecordId]=useState(null)
 
@@ -166,6 +173,19 @@ export default function OfficialForms(){
  useEffect(()=>{
 
   const record=location.state?.hotCaseRecord
+  if(id==='hot-cases-monitor'){
+    setForm(prev=>({
+      ...initial,
+      school_year_id:prev.school_year_id||'',
+      semester_id:prev.semester_id||''
+    }));
+    setActiveMeetingRecordId(null);
+    setViewingHistorical(false);
+    setShowPreview(false);
+    setShowMeetingHistory(false);
+    setError('');
+    return;
+  }
 
   if(!record||!['hot-cases-monitor','hot-case-notice','hot-cases-school','hot-cases-directorate'].includes(id))return
 
@@ -313,9 +333,57 @@ return()=>{alive=false}
 
 
 
+useEffect(()=>{
+ let alive=true;
+ (async()=>{
+  if(id!=='meeting-followup'||profile?.role!=='DIRECTORATE'){
+   return;
+  }
+  try{
+   const records=await listDirectorateInterviewRecords(
+    form.school_year_id||'',
+    form.semester_id||''
+   );
+   if(alive)setDirectorateMeetingRecords(records||[]);
+  }catch(e){
+   if(alive)setError(getArabicError(e,'تعذر تحميل مقابلات مدارس المديرية.'));
+  }
+ })();
+ return()=>{alive=false};
+},[id,profile?.role,form.school_year_id,form.semester_id]);
+
+
+useEffect(()=>{
+ let alive=true;
+ (async()=>{
+  if(profile?.role!=='DIRECTORATE' ||
+     !DIRECTORATE_REPORT_FORM_IDS.includes(id)){
+   if(alive)setDirectorateFormRecords([]);
+   return;
+  }
+  try{
+   const records=await listOfficialFormRecords(DIRECTORATE_REPORT_FORM_IDS,'','');
+   if(alive)setDirectorateFormRecords(records||[]);
+    console.log('DIRECTORATE REPORT DEBUG:', {
+     currentForm: id,
+     role: profile?.role,
+     fetchedCount: records?.length,
+     fetchedFormIds: [...new Set((records||[]).map(r=>r.form_id))],
+     fetchedSchoolIds: [...new Set((records||[]).map(r=>r.school_id))],
+     selectedSchoolId: profile?.school_id,
+     sample: (records||[]).slice(0,2)
+    });
+  }catch(error){
+   console.error('DIRECTORATE FORMS REPORT ERROR:',error);
+   if(alive)setDirectorateFormRecords([]);
+  }
+ })();
+ return()=>{alive=false};
+},[id,profile?.role,form.school_year_id,form.semester_id]);
+
 useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-members','parliament-team-training','hot-case-notice'].includes(id)||!profile?.school_id){setStudents([]);return}try{const rows=id==='parliament-members'?await listParliamentStudents(profile.school_id):['consultations-monitor','hot-case-notice'].includes(id)?await listConsultationStudents(profile.school_id):await listStudents(profile.school_id);if(alive)setStudents(rows||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل قائمة الطلاب.'))}})();return()=>{alive=false}},[id,profile?.school_id])
 
- useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}try{const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id);if(alive)setMeetingRecords(records||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل السجلات المحفوظة.'))}})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
+ useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training','hot-cases-monitor'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}try{const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id);if(alive)setMeetingRecords(records||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل السجلات المحفوظة.'))}})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
 
  useEffect(()=>{
 
@@ -381,7 +449,7 @@ useEffect(()=>{
 
       'case-study','consultations-monitor','health-cases',
 
-      'dropout-followup','parliament-team-training'].includes(id)) return;
+      'dropout-followup','parliament-team-training','hot-cases-monitor'].includes(id)) return;
 
 
 
@@ -1159,7 +1227,7 @@ if(selectedSchoolId&&p?.role==='DIRECTORATE'){
 
  const isSpecialMeeting=isPrincipalMeeting||isTeacherMeeting||isParentsMeeting
 
- const isDatabaseForm=['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training','guidance-meetings-followup','career-guidance-followup','hot-case-notice'].includes(id)
+ const isDatabaseForm=['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training','guidance-meetings-followup','career-guidance-followup','hot-case-notice','hot-cases-monitor'].includes(id)
 
  const meetingDraftKey=`official-form-${id}-draft`
 
@@ -1385,9 +1453,17 @@ const createNewPrincipalMeeting=()=>{
 
     }
 
+    if(id==='hot-cases-monitor'){
+      setForm({...initial,school_year_id:formToSave.school_year_id,
+        semester_id:formToSave.semester_id})
+      setActiveMeetingRecordId(null)
+      setViewingHistorical(false)
+      setShowPreview(false)
+    }
+
     setNotice(id==='hot-case-notice'?'تم حفظ البلاغ كسجل مستقل بنجاح.':id==='annual-plan'?(annualPlanRecordId?'تم تحديث الخطة السنوية بنجاح.':'تم حفظ الخطة السنوية بنجاح.'):id==='parliament-members'?(activeMeetingRecordId?'تم تحديث أعضاء البرلمان بنجاح.':'تم حفظ أعضاء البرلمان بنجاح.'):id==='parliament-team-training'?(activeMeetingRecordId?'تم تحديث اللقاء التدريبي بنجاح.':'تم حفظ اللقاء التدريبي بنجاح.'):(activeMeetingRecordId?'تم تحديث الاجتماع الحالي.':'تم حفظ الاجتماع وإضافته إلى السجل.'))
 
-   }catch(e){setError(getArabicError(e, 'تعذر حفظ البيانات في قاعدة البيانات.'))}
+   }catch(e){setError(getArabicError(e, 'تعذر حفظ البيانات في قاعدة البيانات.'));throw e}
 
   }
 
@@ -1465,7 +1541,37 @@ const confirmDeleteHealthCaseRecord=async()=>{
 
  const isMeeting=id==='meeting-followup', config=FORM_CONFIGS[id]||{fields:['البيانات','الملاحظات'],columns:[]}
 
- if(loading)return previewOnly?<div className="meeting-preview-overlay"><div className="meeting-preview-modal" style={{height:'auto',padding:28,textAlign:'center'}}>جارٍ تجهيز النموذج الرسمي...</div></div>:<Page title="النماذج الرسمية" sub="جارٍ تحميل البيانات تلقائيًا..."><Card><div className="loading">جارٍ تحميل بيانات المرشد والسنة الدراسية...</div></Card></Page>
+ 
+const directorateCurrentRecords=
+ directorateFormRecords.filter(record=>record.form_id===id);
+
+const directorateSelectedRecords=
+ directorateCurrentRecords.filter(
+  record=>String(record.school_id)===String(profile?.school_id||'')
+ );
+
+const directorateSchoolSummary=
+ Object.values(directorateCurrentRecords.reduce((acc,record)=>{
+  const key=String(record.school_id||'unknown');
+  if(!acc[key]){
+   acc[key]={
+    school_id:record.school_id,
+    school_name:record.school_name||'مدرسة غير محددة',
+    records:0
+   };
+  }
+  acc[key].records+=1;
+  return acc;
+ },{})).sort((a,b)=>
+  String(a.school_name).localeCompare(String(b.school_name),'ar')
+ );
+
+const directorateSelectedSchoolName=
+ profile?.schools?.name||
+ directorateSelectedRecords[0]?.school_name||
+ 'المدرسة المحددة';
+
+if(loading)return previewOnly?<div className="meeting-preview-overlay"><div className="meeting-preview-modal" style={{height:'auto',padding:28,textAlign:'center'}}>جارٍ تجهيز النموذج الرسمي...</div></div>:<Page title="النماذج الرسمية" sub="جارٍ تحميل البيانات تلقائيًا..."><Card><div className="loading">جارٍ تحميل بيانات المرشد والسنة الدراسية...</div></Card></Page>
 
  if(previewOnly && id==='group-counseling-plan'){
 
@@ -1473,7 +1579,160 @@ const confirmDeleteHealthCaseRecord=async()=>{
 
  }
 
- if(previewOnly)return <section className="page counselor-direct-preview-page"><div className="meeting-preview-overlay counselor-direct-preview" role="dialog" aria-modal="true"><div className="meeting-preview-modal"><div className="meeting-preview-toolbar"><div><strong>{title}</strong><span>النموذج الرسمي — معاينة مباشرة</span></div><div className="meeting-preview-actions"><Button variant="secondary" onClick={()=>document.querySelector('.counselor-direct-preview .official-document')?.requestFullscreen?.()}><Maximize2 size={15}/> عرض كامل</Button><Button variant="secondary" onClick={print}><Printer size={15}/> طباعة / PDF</Button><Button onClick={()=>navigate('/counselor-work-followup',{replace:true})}><X size={15}/> رجوع</Button></div></div><div className="meeting-paper-wrap">{isGuidanceFollowup?<GuidanceMeetingsFollowupPreview title={title} profile={documentProfile} grades={academic.grades||[]} sections={schoolSections} form={form} academicYear={yearName} showAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupPreview profile={documentProfile} form={form} academic={academicView}/>:id==='parliament-team-training'?<ParliamentTeamTrainingPreview profile={documentProfile} academic={academicView} form={form}/>:<GenericOfficialPreview title={title} config={config} profile={documentProfile} academic={academicView} form={form} records={meetingRecords} students={students}/>}</div></div></div></section>
+ if(previewOnly)return <section className="page counselor-direct-preview-page"><div className="meeting-preview-overlay counselor-direct-preview" role="dialog" aria-modal="true"><div className="meeting-preview-modal"><div className="meeting-preview-toolbar"><div><strong>{title}</strong><span>النموذج الرسمي — معاينة مباشرة</span></div><div className="meeting-preview-actions"><Button variant="secondary" onClick={()=>document.querySelector('.counselor-direct-preview .official-document')?.requestFullscreen?.()}><Maximize2 size={15}/> عرض كامل</Button><Button variant="secondary" onClick={print}><Printer size={15}/> طباعة / PDF</Button><Button onClick={()=>navigate('/counselor-work-followup',{replace:true})}><X size={15}/> رجوع</Button></div></div><div className="meeting-paper-wrap">{isGuidanceFollowup?<GuidanceMeetingsFollowupPreview title={title} profile={documentProfile} grades={academic.grades||[]} sections={schoolSections} form={form} academicYear={yearName} showAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupPreview profile={documentProfile} form={form} academic={academicView} directorateRecords={profile?.role==='DIRECTORATE'?directorateMeetingRecords:null}/>:id==='parliament-team-training'?<ParliamentTeamTrainingPreview profile={documentProfile} academic={academicView} form={form}/>:<>
+{profile?.role==='DIRECTORATE' &&
+ DIRECTORATE_REPORT_FORM_IDS.includes(id) && (
+ <div className="directorate-preview-report" dir="rtl">
+
+  <section style={{
+   margin:'12px 0 20px',
+   padding:'16px',
+   border:'1px solid #d9e1ec',
+   borderRadius:'10px',
+   background:'#fff'
+  }}>
+   <h2 style={{margin:'0 0 12px',color:'#075b57'}}>
+    ملخص سجلات المديرية — {title}
+   </h2>
+
+   <div style={{
+    display:'flex',
+    flexWrap:'wrap',
+    gap:'10px',
+    marginBottom:'14px'
+   }}>
+    <div style={{padding:'12px',background:'#f1f5f9',borderRadius:8}}>
+     <strong>إجمالي السجلات: </strong>
+     {directorateCurrentRecords.length}
+    </div>
+    <div style={{padding:'12px',background:'#f1f5f9',borderRadius:8}}>
+     <strong>المدارس: </strong>
+     {directorateSchoolSummary.length}
+    </div>
+   </div>
+
+
+   <div style={{margin:'12px 0',padding:'12px',border:'1px solid #d97706',borderRadius:8,background:'#fffbeb'}}>
+    <strong>تشخيص تحميل بيانات النماذج</strong>
+    <div style={{fontSize:13,margin:'6px 0'}}>
+     إجمالي السجلات المستلمة: {directorateFormRecords.length}
+     {' | '}معرّف المدرسة المحددة: {String(profile?.school_id||'غير محدد')}
+    </div>
+    {DIRECTORATE_REPORT_FORM_IDS.map(formId=>(
+     <div key={formId} style={{padding:'4px 0',borderBottom:'1px solid #f1e3c5'}}>
+      {formId}: <strong>{directorateFormRecords.filter(record=>String(record.form_id||'').trim()===formId).length}</strong>
+     </div>
+    ))}
+   </div>
+
+   <div style={{overflowX:'auto'}}>
+    <table style={{
+     width:'100%',
+     borderCollapse:'collapse',
+     minWidth:'280px'
+    }}>
+     <thead>
+      <tr style={{background:'#f1f5f9'}}>
+       <th style={{padding:9,textAlign:'right'}}>المدرسة</th>
+       <th style={{padding:9,textAlign:'center'}}>عدد السجلات</th>
+      </tr>
+     </thead>
+     <tbody>
+      {directorateSchoolSummary.length ? (
+       directorateSchoolSummary.map(school=>(
+        <tr key={school.school_id}
+         style={{borderBottom:'1px solid #e2e8f0'}}>
+         <td style={{padding:9}}>{school.school_name}</td>
+         <td style={{padding:9,textAlign:'center'}}>
+          {school.records}
+         </td>
+        </tr>
+       ))
+      ) : (
+       <tr>
+        <td colSpan={2} style={{padding:12,textAlign:'center'}}>
+         لا توجد سجلات محفوظة لهذا النموذج.
+        </td>
+       </tr>
+      )}
+     </tbody>
+    </table>
+   </div>
+  </section>
+
+  <h2 style={{fontSize:18,margin:'18px 0 12px',color:'#075b57'}}>
+   تفاصيل سجلات المدرسة المحددة
+  </h2>
+
+  <p style={{margin:'0 0 14px',color:'#64748b'}}>
+   {directorateSelectedSchoolName}
+  </p>
+
+  {directorateSelectedRecords.length ? (
+   directorateSelectedRecords.map((record,index)=>{
+    const recordProfile={
+     ...documentProfile,
+     school_id:record.school_id,
+     schools:{
+      ...(documentProfile?.schools||{}),
+      name:record.school_name||directorateSelectedSchoolName
+     }
+    };
+
+    const savedForm=record.form_data||{values:{},rows:[]};
+
+    return (
+     <section key={record.id||index}
+      style={{
+       marginBottom:20,
+       padding:12,
+       border:'1px solid #d9e1ec',
+       borderRadius:10,
+       background:'#fff'
+      }}>
+      <h3 style={{
+       margin:'0 0 12px',
+       fontSize:15,
+       color:'#64748b'
+      }}>
+       السجل رقم {index+1}
+      </h3>
+
+      <GenericOfficialPreview
+       title={title}
+       config={config}
+       profile={recordProfile}
+       academic={academicView}
+       form={savedForm}
+       records={[record]}
+       students={students}
+      />
+     </section>
+    );
+   })
+  ) : (
+   <div style={{
+    padding:20,
+    textAlign:'center',
+    background:'#f8fafc',
+    borderRadius:8,
+    color:'#64748b'
+   }}>
+    لا توجد سجلات محفوظة لهذا النموذج في المدرسة المحددة.
+   </div>
+  )}
+
+ </div>
+)}
+<GenericOfficialPreview
+ title={title}
+ config={config}
+ profile={documentProfile}
+ academic={academicView}
+ form={form}
+ records={meetingRecords}
+ students={students}
+/></>}</div></div></div></section>
 
  return <Page title={title} sub="أدخل البيانات مرة واحدة، واعرض النموذج الرسمي عند الحاجة.">
 
@@ -1497,7 +1756,123 @@ const confirmDeleteHealthCaseRecord=async()=>{
 
 </div></div></div>}
 
-  <div className="official-workspace official-workspace-entry-only"><section className="official-entry-panel">
+  
+{profile?.role==='DIRECTORATE' &&
+ DIRECTORATE_REPORT_FORM_IDS.includes(id) && (
+ <section className="directorate-forms-report" dir="rtl"
+  style={{margin:'18px 0',padding:'18px',
+   border:'1px solid #d9e1ec',borderRadius:'12px',background:'#fff'}}>
+
+  <h2 style={{margin:'0 0 8px',fontSize:'20px'}}>
+   تقرير المديرية — {title}
+  </h2>
+
+  <p style={{color:'#64748b',margin:'0 0 16px'}}>
+   ملخص سجلات مدارس المديرية، وتفاصيل المدرسة المحددة فقط.
+  </p>
+
+  <div style={{display:'flex',flexWrap:'wrap',gap:'12px',marginBottom:'18px'}}>
+   <div style={{flex:'1 1 140px',padding:'14px',background:'#f1f5f9',borderRadius:'9px'}}>
+    <div style={{fontSize:'13px',color:'#64748b'}}>إجمالي السجلات</div>
+    <strong style={{fontSize:'23px'}}>{directorateCurrentRecords.length}</strong>
+   </div>
+   <div style={{flex:'1 1 140px',padding:'14px',background:'#f1f5f9',borderRadius:'9px'}}>
+    <div style={{fontSize:'13px',color:'#64748b'}}>المدارس التي لديها سجلات</div>
+    <strong style={{fontSize:'23px'}}>{directorateSchoolSummary.length}</strong>
+   </div>
+  </div>
+
+
+   <div style={{margin:'12px 0',padding:'12px',border:'1px solid #d97706',borderRadius:8,background:'#fffbeb'}}>
+    <strong>تشخيص تحميل بيانات النماذج</strong>
+    <div style={{fontSize:13,margin:'6px 0'}}>
+     إجمالي السجلات المستلمة: {directorateFormRecords.length}
+     {' | '}معرّف المدرسة المحددة: {String(profile?.school_id||'غير محدد')}
+    </div>
+    {DIRECTORATE_REPORT_FORM_IDS.map(formId=>(
+     <div key={formId} style={{padding:'4px 0',borderBottom:'1px solid #f1e3c5'}}>
+      {formId}: <strong>{directorateFormRecords.filter(record=>String(record.form_id||'').trim()===formId).length}</strong>
+     </div>
+    ))}
+   </div>
+
+  <h3 style={{fontSize:'17px',margin:'0 0 10px'}}>ملخص المدارس</h3>
+
+  <div style={{overflowX:'auto',marginBottom:'22px'}}>
+   <table style={{width:'100%',borderCollapse:'collapse',minWidth:'300px'}}>
+    <thead>
+     <tr style={{background:'#f1f5f9'}}>
+      <th style={{padding:'10px',textAlign:'right'}}>المدرسة</th>
+      <th style={{padding:'10px',textAlign:'center'}}>عدد السجلات</th>
+     </tr>
+    </thead>
+    <tbody>
+     {directorateSchoolSummary.length===0 ? (
+      <tr><td colSpan={2} style={{padding:'14px',textAlign:'center'}}>
+       لا توجد سجلات لهذا النموذج.
+      </td></tr>
+     ):directorateSchoolSummary.map(school=>(
+      <tr key={school.school_id} style={{borderBottom:'1px solid #e2e8f0'}}>
+       <td style={{padding:'10px'}}>{school.school_name}</td>
+       <td style={{padding:'10px',textAlign:'center'}}>{school.records}</td>
+      </tr>
+     ))}
+    </tbody>
+   </table>
+  </div>
+
+  <div style={{borderTop:'1px solid #e2e8f0',paddingTop:'16px'}}>
+   <h3 style={{fontSize:'17px',margin:'0 0 12px'}}>
+    تفاصيل سجلات المدرسة المحددة: {directorateSelectedSchoolName}
+   </h3>
+
+   {directorateSelectedRecords.length===0 ? (
+    <p style={{padding:'14px',background:'#f8fafc',borderRadius:'8px',color:'#64748b'}}>
+     لا توجد سجلات لهذا النموذج في المدرسة المحددة.
+    </p>
+   ):(
+    <div style={{display:'grid',gap:'16px'}}>
+     {directorateSelectedRecords.map((record,index)=>{
+      const recordProfile={
+       ...documentProfile,
+       school_id:record.school_id,
+       schools:{
+        ...(documentProfile?.schools||{}),
+        name:record.school_name||directorateSelectedSchoolName
+       }
+      };
+      const recordForm=record.form_data||{values:{},rows:[]};
+
+      return (
+       <div key={record.id||index}
+        style={{border:'1px solid #e2e8f0',borderRadius:'10px',
+         padding:'12px',overflow:'hidden'}}>
+        <div style={{marginBottom:'10px',color:'#64748b',fontSize:'13px'}}>
+         سجل رقم {index+1}
+        </div>
+        <GenericOfficialPreview
+         title={title}
+         config={FORM_CONFIGS[id]||{}}
+         profile={recordProfile}
+         academic={academicView}
+         form={recordForm}
+         records={[record]}
+         students={students}
+        />
+       </div>
+      );
+     })}
+    </div>
+   )}
+  </div>
+
+  <p style={{margin:'16px 0 0',fontSize:'12px',color:'#64748b'}}>
+   هذا التقرير للعرض فقط، ولا يغيّر صلاحيات إضافة السجلات أو تعديلها أو حذفها.
+  </p>
+ </section>
+)}
+
+<div className="official-workspace official-workspace-entry-only"><section className="official-entry-panel">
 
    {isDatabaseForm&&<div className="meeting-entry-actions" style={{padding:'14px 18px',margin:0,borderBottom:'1px solid #e8ddcd',borderTop:0}}><Button onClick={createNewDatabaseRecord}><Plus size={16}/> سجل جديد</Button>{!isGuidanceFollowup&&<Button variant="secondary" onClick={()=>setShowMeetingHistory(true)}><History size={16}/> السجلات المحفوظة ({meetingRecords.length})</Button>}{isGuidanceFollowup&&<span style={{alignSelf:'center',fontSize:13,color:'#075b57'}}>عدد اللقاءات المحفوظة: {meetingRecords.length}</span>}{activeMeetingRecordId&&<span style={{alignSelf:'center',fontSize:13,color:'#075b57'}}>تعديل لقاء محفوظ</span>}</div>}
 
@@ -1689,7 +2064,7 @@ const confirmDeleteHealthCaseRecord=async()=>{
 
    {showMeetingHistory&&isSpecialMeeting&&<div className="meeting-preview-overlay" role="dialog" aria-modal="true"><div className="meeting-preview-modal" style={{height:'min(82vh,760px)',maxWidth:760}}><div className="meeting-preview-toolbar"><div><strong>{isParentsMeeting?'سجل اجتماعات أولياء الأمور':isTeacherMeeting?'سجل اجتماعات معلمي/ات المدرسة':'سجل اجتماعات مدير/ة المدرسة'}</strong><span>مرتبة من الأحدث إلى الأقدم حسب تاريخ الاجتماع</span></div><div className="meeting-preview-actions"><Button variant="secondary" onClick={()=>setShowMeetingHistory(false)}><X size={15}/> إغلاق</Button></div></div><div style={{padding:18,overflowY:'auto',direction:'rtl'}}>{sortedMeetingRecords.length?sortedMeetingRecords.map((record,index)=><div key={record.id} style={{display:'flex',gap:12,alignItems:'center',justifyContent:'space-between',padding:'14px 12px',border:'1px solid #e5d8c5',borderRadius:14,marginBottom:10,background:'#fffdf8'}}><div style={{minWidth:0}}><strong style={{display:'block',color:'#075b57'}}>{meetingRecordTopic(record)}</strong><span style={{display:'block',fontSize:12,color:'#786f65',marginTop:5}}>التاريخ: {meetingRecordDate(record)?new Date(`${String(meetingRecordDate(record)).slice(0,10)}T12:00:00`).toLocaleDateString('en-GB'):'غير محدد'} · عدد الحضور: {record.form_data?.values?.['عدد الحضور']||'—'}</span></div><Button onClick={()=>openPreviousMeeting(record)}><Eye size={15}/> عرض</Button></div>):<div style={{textAlign:'center',padding:36,color:'#81766a'}}>لا توجد اجتماعات محفوظة حتى الآن.</div>}</div></div></div>}
 
-  {showPreview&&<div className="meeting-preview-overlay" role="dialog" aria-modal="true"><div className="meeting-preview-modal"><div className="meeting-preview-toolbar"><div><strong>{viewingHistorical&&isGuidanceFollowup?'معاينة اللقاء المحفوظ':viewingHistorical?'محضر اجتماع سابق':'النموذج الرسمي'}</strong><span>{viewingHistorical?'عرض سجل محفوظ — دون تعديل':'المعاينة الحية — البيانات محدثة مباشرة من نموذج الإدخال'}</span></div><div className="meeting-preview-actions"><Button variant="secondary" onClick={()=>document.querySelector('.meeting-preview-modal .official-document')?.requestFullscreen?.()}><Maximize2 size={15}/> عرض كامل</Button><Button variant="secondary" onClick={print}><Printer size={15}/> طباعة / PDF</Button>{!viewingHistorical&&<Button onClick={save}><Save size={15}/> حفظ</Button>}<Button variant="secondary" onClick={()=>setShowPreview(false)}><X size={15}/> إغلاق</Button></div></div><div className="meeting-paper-wrap">{isGuidanceFollowup?<GuidanceMeetingsFollowupPreview title={title} profile={documentProfile} grades={academic.grades||[]} sections={schoolSections} form={form} academicYear={yearName} showAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupPreview profile={documentProfile} form={form} academic={academicView}/>:id==='parliament-team-training'?<ParliamentTeamTrainingPreview profile={documentProfile} academic={academicView} form={form}/>:<GenericOfficialPreview title={title} config={config} profile={documentProfile} academic={academicView} form={form} records={meetingRecords} students={students}/>}</div></div></div>}
+  {showPreview&&<div className="meeting-preview-overlay" role="dialog" aria-modal="true"><div className="meeting-preview-modal"><div className="meeting-preview-toolbar"><div><strong>{viewingHistorical&&isGuidanceFollowup?'معاينة اللقاء المحفوظ':viewingHistorical?'محضر اجتماع سابق':'النموذج الرسمي'}</strong><span>{viewingHistorical?'عرض سجل محفوظ — دون تعديل':'المعاينة الحية — البيانات محدثة مباشرة من نموذج الإدخال'}</span></div><div className="meeting-preview-actions"><Button variant="secondary" onClick={()=>document.querySelector('.meeting-preview-modal .official-document')?.requestFullscreen?.()}><Maximize2 size={15}/> عرض كامل</Button><Button variant="secondary" onClick={print}><Printer size={15}/> طباعة / PDF</Button>{!viewingHistorical&&<Button onClick={save}><Save size={15}/> حفظ</Button>}<Button variant="secondary" onClick={()=>setShowPreview(false)}><X size={15}/> إغلاق</Button></div></div><div className="meeting-paper-wrap">{isGuidanceFollowup?<GuidanceMeetingsFollowupPreview title={title} profile={documentProfile} grades={academic.grades||[]} sections={schoolSections} form={form} academicYear={yearName} showAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupPreview profile={documentProfile} form={form} academic={academicView} directorateRecords={profile?.role==='DIRECTORATE'?directorateMeetingRecords:null}/>:id==='parliament-team-training'?<ParliamentTeamTrainingPreview profile={documentProfile} academic={academicView} form={form}/>:<GenericOfficialPreview title={title} config={config} profile={documentProfile} academic={academicView} form={form} records={meetingRecords} students={students}/>}</div></div></div>}
 
  </Page>
 

@@ -174,10 +174,23 @@ export async function updateMyProfile(payload) {
   return data
 }
 
-export async function listStudents(schoolId=null) {
+export async function listStudents(schoolId=null, profile=null) {
   let query = db().from('students')
     .select('*, grades(id,name), sections(id,name), school_years(id,name), student_counselors!inner(counselor_id,is_primary,ended_at)')
-  if (schoolId) query = query.eq('school_id', schoolId)
+
+  if (profile?.role === 'DIRECTORATE') {
+    const directorateId = profile.directorate_id || profile.schools?.directorate_id
+    if (!directorateId) throw new Error('حساب رئيس القسم غير مرتبط بمديرية.')
+
+    const schools = await listSchoolsByDirectorate(directorateId)
+    const ids = schools.map(s => s.id).filter(Boolean)
+    if (!ids.length) return []
+
+    query = query.in('school_id', ids)
+  } else if (schoolId) {
+    query = query.eq('school_id', schoolId)
+  }
+
   const { data, error } = await query.order('full_name')
   if (error) throw error
   return data || []
@@ -366,19 +379,83 @@ export async function createInterviewRecord(payload){
   const {data,error}=await db().from('interviews').insert({counselor_id:user.id,school_id:profile.school_id,...payload}).select().single()
   if(error) throw error; return data
 }
-export async function listInterviewRecords(person){
+
+export async function listInterviewRecords(person) {
   const profile = await currentProfile()
-  if(!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+  if (!profile) throw new Error('تعذر تحميل بيانات الحساب.')
 
-  const {data,error} = await db().from('interviews')
+  let query = db().from('interviews')
     .select('*')
-    .eq('school_id', profile.school_id)
     .eq('person', person)
-    .order('interview_date', {ascending:false})
-    .order('created_at', {ascending:false})
 
-  if(error) throw error
+  if (profile.role === 'DIRECTORATE') {
+    const directorateId = profile.directorate_id || profile.schools?.directorate_id
+    if (!directorateId) throw new Error('حساب رئيس القسم غير مرتبط بمديرية.')
+
+    const schools = await listSchoolsByDirectorate(directorateId)
+    const ids = schools.map(s => s.id).filter(Boolean)
+    if (!ids.length) return []
+
+    query = query.in('school_id', ids)
+  } else {
+    if (!profile.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+    query = query.eq('school_id', profile.school_id)
+  }
+
+  const { data, error } = await query
+    .order('interview_date', { ascending: false })
+    .order('created_at', { ascending: false })
+
+  if (error) throw error
   return data || []
+}
+
+export async function listDirectorateInterviewRecords(schoolYearId = '', semesterId = '') {
+  const profile = await currentProfile()
+  if (!profile || profile.role !== 'DIRECTORATE') {
+    throw new Error('هذه البيانات مخصصة لرئيس القسم.')
+  }
+
+  const directorateId = profile.directorate_id || profile.schools?.directorate_id
+  if (!directorateId) throw new Error('حساب رئيس القسم غير مرتبط بمديرية.')
+
+  const schools = await listSchoolsByDirectorate(directorateId)
+  const schoolIds = (schools || []).map(s => s.id).filter(Boolean)
+  if (!schoolIds.length) return []
+
+  let query = db().from('interviews')
+    .select('*')
+    .in('school_id', schoolIds)
+
+  if (schoolYearId) query = query.eq('school_year_id', schoolYearId)
+  if (semesterId) query = query.eq('semester_id', semesterId)
+
+  const { data, error } = await query
+    .order('interview_date', { ascending: false })
+    .order('created_at', { ascending: false })
+
+  if (error) throw error
+
+  console.log('DIRECTORATE INTERVIEWS DEBUG', {
+    count: data?.length || 0,
+    selectedYear: schoolYearId,
+    selectedSemester: semesterId,
+    records: (data || []).map(r => ({
+      school_id: r.school_id,
+      person: r.person,
+      school_year_id: r.school_year_id,
+      semester_id: r.semester_id
+    }))
+  })
+
+  const schoolNames = new Map(
+    schools.map(s => [String(s.id), s.name || 'مدرسة غير محددة'])
+  )
+
+  return (data || []).map(record => ({
+    ...record,
+    school_name: schoolNames.get(String(record.school_id)) || 'مدرسة غير محددة'
+  }))
 }
 
 export async function getInterviewRecord(id){
@@ -389,23 +466,34 @@ export async function updateInterviewRecord(id,payload){
 }
 
 
-export async function listFocusedInterviewFiles(yearId, schoolId){
+
+export async function listFocusedInterviewFiles(yearId, schoolId) {
   const profile = await currentProfile()
-  if(!profile?.id) throw new Error('انتهت جلسة الدخول.')
-  if(!yearId) return []
+  if (!profile?.id) throw new Error('انتهت جلسة الدخول.')
+  if (!yearId) return []
 
   let query = db().from('focused_interview_student_files')
     .select('*, focused_interview_reviews(*)')
-    .eq('counselor_id', profile.id)
     .eq('school_year_id', yearId)
-    .order('created_at', {ascending:false})
+    .order('created_at', { ascending: false })
 
-  if(schoolId){
-    query = query.eq('school_id', schoolId)
+  if (profile.role === 'DIRECTORATE') {
+    const directorateId = profile.directorate_id || profile.schools?.directorate_id
+    if (!directorateId) throw new Error('حساب رئيس القسم غير مرتبط بمديرية.')
+
+    const schools = await listSchoolsByDirectorate(directorateId)
+    const ids = schools.map(s => s.id).filter(Boolean)
+    if (!ids.length) return []
+
+    query = query.in('school_id', ids)
+  } else {
+    if (!profile.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+    query = query.eq('counselor_id', profile.id)
+      .eq('school_id', schoolId || profile.school_id)
   }
 
-  const {data,error} = await query
-  if(error) throw error
+  const { data, error } = await query
+  if (error) throw error
   return data || []
 }
 
@@ -635,26 +723,55 @@ export async function deleteParliamentAchievementAttachment(path) {
 }
 
 export async function listSchoolTeachers(){
-  const profile=await currentProfile()
-  if(!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
-  const {data,error}=await db().from('school_teachers')
+  const profile = await currentProfile()
+  if (!profile) throw new Error('تعذر تحميل بيانات الحساب.')
+
+  let query = db().from('school_teachers')
     .select('id,school_id,full_name,specialization')
-    .eq('school_id',profile.school_id)
-    .order('full_name')
-  if(error) throw error
-  return data||[]
+
+  if (profile.role === 'DIRECTORATE') {
+    if (!profile.directorate_id) throw new Error('حساب رئيس القسم غير مرتبط بقسم.')
+    const schools = await listSchoolsByDirectorate(profile.directorate_id)
+    const ids = schools.map(s => s.id)
+    if (!ids.length) return []
+    query = query.in('school_id', ids)
+  } else {
+    if (!profile.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+    query = query.eq('school_id', profile.school_id)
+  }
+
+  const {data, error} = await query.order('full_name')
+  if (error) throw error
+  return data || []
 }
 
-export async function listTeacherMeetings(){
-  const profile=await currentProfile()
-  if(!profile?.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
-  const {data,error}=await db().from('teacher_meetings')
-    .select('*')
-    .eq('school_id',profile.school_id)
-    .order('meeting_date',{ascending:false})
-    .order('created_at',{ascending:false})
-  if(error) throw error
-  return data||[]
+
+export async function listTeacherMeetings() {
+  const profile = await currentProfile()
+  if (!profile) throw new Error('تعذر تحميل بيانات الحساب.')
+
+  let query = db().from('teacher_meetings').select('*')
+
+  if (profile.role === 'DIRECTORATE') {
+    const directorateId = profile.directorate_id || profile.schools?.directorate_id
+    if (!directorateId) throw new Error('حساب رئيس القسم غير مرتبط بمديرية.')
+
+    const schools = await listSchoolsByDirectorate(directorateId)
+    const ids = schools.map(s => s.id).filter(Boolean)
+    if (!ids.length) return []
+
+    query = query.in('school_id', ids)
+  } else {
+    if (!profile.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+    query = query.eq('school_id', profile.school_id)
+  }
+
+  const { data, error } = await query
+    .order('meeting_date', { ascending: false })
+    .order('created_at', { ascending: false })
+
+  if (error) throw error
+  return data || []
 }
 
 export async function createTeacherMeeting(payload){

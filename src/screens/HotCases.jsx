@@ -56,7 +56,7 @@ export default function HotCases(){
    )
    setRecords(list)
    const wanted=preferredId||selectedId
-   const current=list.find(r=>String(r.id)===String(wanted))||list[0]||null
+   const current=list.find(r=>String(r.id)===String(wanted))||null
    setSelectedId(current?.id||'')
    const nextValues=current?{...EMPTY_VALUES,...recordValues(current)}:{...EMPTY_VALUES,'تاريخ':dateToday()}
    const yearId=current?.school_year_id||current?.form_data?.school_year_id||year?.id||''
@@ -122,6 +122,10 @@ export default function HotCases(){
  }
  const showForm=formId=>{
   if(!selectedRecord){setError('اختر ملفاً محفوظاً أو أضف ملفاً جديداً ثم احفظه قبل عرض النموذج.');return}
+  if(formId==='hot-cases-monitor'){
+    navigate(`/official-forms/${formId}`);
+    return;
+  }
   navigate(`/official-forms/${formId}`,{state:{hotCaseRecord:selectedRecord}})
  }
 

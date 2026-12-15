@@ -539,21 +539,58 @@ app.get('/api/official-forms', async (req, res) => {
       return res.status(400).json({ error: 'معرّف النموذج غير صالح.' });
     }
 
-    const requestedSchoolId = String(
-      req.query.school_id || profile.school_id || ''
-    ).trim();
+    let query = db.from('official_form_records')
+      .select('id,form_id,counselor_id,school_id,school_year_id,semester_id,form_data,created_at,updated_at');
 
-    if (!requestedSchoolId ||
-        !await canAccessSchoolRecords(profile, requestedSchoolId)) {
-      return res.status(403).json({
-        error: 'لا تملك صلاحية عرض سجلات هذه المدرسة.'
-      });
+    let schools = [];
+
+    if (profile.role === 'DIRECTORATE') {
+      if (!profile.directorate_id) {
+        return res.status(403).json({ error: 'حساب رئيس القسم غير مرتبط بمديرية.' });
+      }
+
+      const { data: directorateSchools, error: schoolsError } = await db
+        .from('schools')
+        .select('id,name')
+        .eq('directorate_id', profile.directorate_id);
+
+      if (schoolsError) throw schoolsError;
+
+      schools = directorateSchools || [];
+      let schoolIds = schools.map(school => school.id).filter(Boolean);
+
+      // عند اختيار مدرسة محددة، نتحقق أنها تابعة للمديرية نفسها.
+      if (req.query.school_id) {
+        const selectedId = String(req.query.school_id);
+        schoolIds = schoolIds.filter(id => String(id) === selectedId);
+      }
+
+      if (!schoolIds.length) return res.json({ records: [] });
+
+      query = query.in('school_id', schoolIds);
+    } else {
+      const requestedSchoolId = String(
+        req.query.school_id || profile.school_id || ''
+      ).trim();
+
+      if (!requestedSchoolId ||
+          !await canAccessSchoolRecords(profile, requestedSchoolId)) {
+        return res.status(403).json({
+          error: 'لا تملك صلاحية عرض سجلات هذه المدرسة.'
+        });
+      }
+
+      query = query.eq('school_id', requestedSchoolId);
+
+      const { data: school } = await db.from('schools')
+        .select('id,name')
+        .eq('id', requestedSchoolId)
+        .maybeSingle();
+
+      if (school) schools = [school];
     }
 
-    let query = db.from('official_form_records')
-      .select('id,form_id,counselor_id,school_id,school_year_id,semester_id,form_data,created_at,updated_at')
-      .in('form_id', requested)
-      .eq('school_id', requestedSchoolId);
+    query = query.in('form_id', requested);
 
     if (req.query.school_year_id) {
       query = query.eq('school_year_id', String(req.query.school_year_id));
@@ -566,7 +603,16 @@ app.get('/api/official-forms', async (req, res) => {
     const { data, error } = await query.order('updated_at', { ascending: false });
     if (error) throw error;
 
-    return res.json({ records: data || [] });
+    const schoolNames = new Map(
+      schools.map(school => [String(school.id), school.name || 'مدرسة غير محددة'])
+    );
+
+    const records = (data || []).map(record => ({
+      ...record,
+      school_name: schoolNames.get(String(record.school_id)) || 'مدرسة غير محددة'
+    }));
+
+    return res.json({ records });
   } catch (error) {
     console.error('Official forms read failed:', error);
     return res.status(500).json({

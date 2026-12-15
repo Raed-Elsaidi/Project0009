@@ -13,9 +13,9 @@ export default function FocusedInterviews(){
  useEffect(()=>{if(!transferDirectorateId){setTransferSchools([]);setTransferSchoolId('');return}listSchoolsByDirectorate(transferDirectorateId).then(rows=>setTransferSchools(rows.filter(sc=>sc.id!==profile?.school_id))).catch(e=>setError(getArabicError(e, 'تعذر تحميل المدارس.')))},[transferDirectorateId,profile?.school_id])
 
  const year=years.find(y=>y.id===yearId)
- const load=async()=>{setLoading(true);setError('');try{const[p,a,st]=await Promise.all([currentProfile(),listActiveAcademicData()]);setProfile(p);setYears(a.years||[]);setStudents(await listStudents(p?.school_id));const activeYear=a.years?.find(y=>y.is_active)||a.years?.[0];const yid=yearId||activeYear?.id||'';setYearId(yid);setFiles(await listFocusedInterviewFiles(yid,p?.school_id))}catch(e){setError(getArabicError(e, 'تعذر تحميل ملفات المتابعة.'))}finally{setLoading(false)}}
+ const load=async()=>{setLoading(true);setError('');try{const[p,a,st]=await Promise.all([currentProfile(),listActiveAcademicData()]);setProfile(p);setYears(a.years||[]);setStudents(await listStudents(p?.school_id, p));const activeYear=a.years?.find(y=>y.is_active)||a.years?.[0];const yid=yearId||activeYear?.id||'';setYearId(yid);setFiles(await listFocusedInterviewFiles(yid,p?.school_id))}catch(e){setError(getArabicError(e, 'تعذر تحميل ملفات المتابعة.'))}finally{setLoading(false)}}
  useEffect(()=>{load()},[])
- useEffect(()=>{if(yearId&&profile?.school_id)listFocusedInterviewFiles(yearId,profile.school_id).then(setFiles).catch(e=>setError(getArabicError(e)))},[yearId,profile?.school_id])
+ useEffect(()=>{if(yearId&&profile)listFocusedInterviewFiles(yearId,profile.school_id).then(setFiles).catch(e=>setError(getArabicError(e)))},[yearId,profile])
  const matches=useMemo(()=>{const q=query.trim().toLowerCase();if(q.length<2)return[];return students.filter(s=>String(s.full_name||'').toLowerCase().includes(q)||String(s.national_id||'').includes(q)).slice(0,20)},[students,query])
  const register=async()=>{
   if(!selected||!yearId)return;

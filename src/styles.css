@@ -4679,3 +4679,72 @@ body{
 .parliament-achievements-preview thead th {
   background: #f4e8ca !important;
 }
+
+/* Multiple activities inside one weekly lesson */
+.lesson-multi-list{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  width:100%;
+}
+.lesson-multi-item{
+  display:flex;
+  align-items:stretch;
+  gap:4px;
+  width:100%;
+  min-width:0;
+  position:relative;
+}
+.lesson-multi-item .lesson-button{
+  flex:1;
+  min-width:0;
+  min-height:54px;
+}
+.lesson-multi-item .lesson-cell-actions{
+  flex-shrink:0;
+}
+.lesson-add-another{
+  min-height:34px!important;
+  height:auto!important;
+  padding:5px!important;
+  font-size:10px;
+  border-style:dashed!important;
+  background:rgba(255,255,255,.65)!important;
+}
+.lesson-cell .lesson-add-wrap{
+  position:relative;
+  width:100%;
+  margin-top:5px;
+}
+
+/* تحسين ظهور النص وأزرار التحكم في الأنشطة المتعددة */
+.lesson-multi-item{
+  flex-direction:row-reverse!important;
+  align-items:center!important;
+  gap:3px!important;
+}
+.lesson-multi-item .lesson-cell-actions{
+  position:static!important;
+  display:flex!important;
+  flex-direction:column!important;
+  flex-shrink:0!important;
+  gap:3px!important;
+  padding:2px!important;
+}
+.lesson-multi-item .lesson-cell-actions button{
+  width:20px!important;
+  height:20px!important;
+  min-width:20px!important;
+  padding:2px!important;
+  border-radius:6px!important;
+}
+.lesson-multi-item .lesson-cell-actions svg{
+  width:12px!important;
+  height:12px!important;
+}
+.lesson-multi-item .lesson-button{
+  flex:1!important;
+  min-width:0!important;
+  padding:7px 4px!important;
+  text-align:center!important;
+}

@@ -159,6 +159,7 @@ export default function OfficialForms(){
 const[directorateFormRecords,setDirectorateFormRecords]=useState([]);const[activeMeetingRecordId,setActiveMeetingRecordId]=useState(null), [deleteTarget,setDeleteTarget]=useState(null),[meetingRecords,setMeetingRecords]=useState([]),[showMeetingHistory,setShowMeetingHistory]=useState(false),[viewingHistorical,setViewingHistorical]=useState(false)
 
  const[annualPlanRecordId,setAnnualPlanRecordId]=useState(null)
+ const[groupSessionDeleteTarget,setGroupSessionDeleteTarget]=useState(null)
 
  const[teachers,setTeachers]=useState([])
 
@@ -1512,6 +1513,44 @@ const createNewPrincipalMeeting=()=>{
   }
  };
 
+
+ const editGroupSessionRecord=record=>{
+  setForm(record.form_data||initial);
+  setActiveMeetingRecordId(record.id);
+  setViewingHistorical(false);
+  setShowMeetingHistory(false);
+  setShowPreview(false);
+  setNotice('تم تحميل الجلسة للتعديل. عدّل البيانات ثم اضغط حفظ البيانات.');
+  setError('');
+  document.querySelector('.generic-form-entry')?.scrollIntoView({behavior:'smooth',block:'start'});
+ };
+
+ const confirmDeleteGroupSession=async()=>{
+  const record=groupSessionDeleteTarget;
+  if(!record)return;
+  try{
+   await deleteOfficialFormRecord(record.id);
+   const records=await listOfficialFormRecords(
+    ['group-session-summary'],
+    form.school_year_id||record.form_data?.school_year_id||'',
+    form.semester_id||record.form_data?.semester_id||'',
+    profile?.school_id||''
+   );
+   setMeetingRecords(records||[]);
+   if(String(activeMeetingRecordId)===String(record.id)){
+    setActiveMeetingRecordId(null);
+    setForm({...initial,school_year_id:form.school_year_id||'',semester_id:form.semester_id||'',values:{}});
+   }
+   setGroupSessionDeleteTarget(null);
+   setViewingHistorical(false);
+   setShowPreview(false);
+   setNotice('تم حذف الجلسة بنجاح.');
+  }catch(e){
+   setGroupSessionDeleteTarget(null);
+   setError(getArabicError(e,'تعذر حذف الجلسة.'));
+  }
+ };
+
  const databaseRecordDate=record=>record?.form_data?.values?.['التاريخ']||record?.form_data?.values?.['تاريخ فتح الحالة']||record?.form_data?.values?.['تاريخ التسرب']||record?.form_data?.rows?.[0]?.['التاريخ']||record?.created_at||record?.updated_at||''
 
  const sortedMeetingRecords=[...meetingRecords].sort((a,b)=>String(databaseRecordDate(b)).localeCompare(String(databaseRecordDate(a))))
@@ -1802,9 +1841,21 @@ if(loading)return previewOnly?<div className="meeting-preview-overlay"><div clas
 </div></div></div>}
 
   
+{groupSessionDeleteTarget&&id==='group-session-summary'&&<div role="dialog" aria-modal="true" style={{position:'fixed',inset:0,zIndex:10001,background:'rgba(20,25,23,.62)',display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+ <div style={{width:'min(430px,100%)',background:'#fffdf8',border:'1px solid #e5d8c5',borderRadius:22,padding:'28px 22px',textAlign:'center',direction:'rtl'}}>
+  <div style={{fontSize:38,color:'#b42318',marginBottom:12}}>⚠</div>
+  <h3 style={{margin:'0 0 12px',color:'#075b57'}}>تأكيد حذف الجلسة</h3>
+  <p style={{margin:'0 0 24px',color:'#655f55',lineHeight:1.8}}>هل أنت متأكد من حذف هذه الجلسة؟ لا يمكن التراجع عن هذه العملية.</p>
+  <div style={{display:'flex',gap:10,justifyContent:'center'}}>
+   <Button onClick={confirmDeleteGroupSession} style={{background:'#b42318',borderColor:'#b42318'}}>تأكيد الحذف</Button>
+   <Button variant="secondary" onClick={()=>setGroupSessionDeleteTarget(null)}>إلغاء</Button>
+  </div>
+ </div>
+</div>}
+
 {profile?.role==='DIRECTORATE' &&
  DIRECTORATE_REPORT_FORM_IDS.includes(id) && (
- <section className="directorate-forms-report" dir="rtl"
+<section className="directorate-forms-report" dir="rtl"
   style={{margin:'18px 0',padding:'18px',
    border:'1px solid #d9e1ec',borderRadius:'12px',background:'#fff'}}>
 
@@ -1983,7 +2034,7 @@ if(loading)return previewOnly?<div className="meeting-preview-overlay"><div clas
 
 </div>}
 
-{id==='group-counseling-plan'?<GroupCounselingPlan formId={id}/>:id==='group-session-details'?<GroupAssessment/>:isGuidanceFollowup?<GuidanceMeetingsFollowupEntry meetingLabel={id==='career-guidance-followup'?'لقاءات التوجيه المهني':'لقاءات التوجيه الجمعي'} profile={documentProfile} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} allowAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupEntry profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} today={today} onShowPreview={()=>setShowPreview(true)} onSave={save}/>:id==='semester-report'?<SemesterReportCounts academic={academic} profile={documentProfile}/>:id==='parliament-team-training'?<ParliamentTeamTraining profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} meetingNumber={activeMeetingRecordId?(Number(form.values?.meeting_number)||1):meetingRecords.length+1}/>:<GenericOfficialForm config={config} title={title} profile={documentProfile} academic={academicView} form={form} onChange={(viewingHistorical&&['hot-cases-monitor','hot-case-notice','hot-cases-school','hot-cases-directorate'].includes(id))?()=>{}:viewingHistorical?()=>{}:handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={viewingHistorical?()=>{}:save} teachers={teachers} students={students} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} onAddGroupSession={id==='group-session-summary'?addGroupSession:undefined} groupSessionRecords={id==='group-session-summary'?meetingRecords:[]}/> }
+{id==='group-counseling-plan'?<GroupCounselingPlan formId={id}/>:id==='group-session-details'?<GroupAssessment/>:isGuidanceFollowup?<GuidanceMeetingsFollowupEntry meetingLabel={id==='career-guidance-followup'?'لقاءات التوجيه المهني':'لقاءات التوجيه الجمعي'} profile={documentProfile} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} allowAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupEntry profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} today={today} onShowPreview={()=>setShowPreview(true)} onSave={save}/>:id==='semester-report'?<SemesterReportCounts academic={academic} profile={documentProfile}/>:id==='parliament-team-training'?<ParliamentTeamTraining profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} meetingNumber={activeMeetingRecordId?(Number(form.values?.meeting_number)||1):meetingRecords.length+1}/>:<GenericOfficialForm config={config} title={title} profile={documentProfile} academic={academicView} form={form} onChange={(viewingHistorical&&['hot-cases-monitor','hot-case-notice','hot-cases-school','hot-cases-directorate'].includes(id))?()=>{}:viewingHistorical?()=>{}:handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={viewingHistorical?()=>{}:save} teachers={teachers} students={students} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} onAddGroupSession={id==='group-session-summary'?addGroupSession:undefined} groupSessionRecords={id==='group-session-summary'?meetingRecords:[]} onEditGroupSession={editGroupSessionRecord} onDeleteGroupSession={setGroupSessionDeleteTarget}/> }
 
   </section></div>
 

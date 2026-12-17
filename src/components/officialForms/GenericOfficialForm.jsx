@@ -2,7 +2,7 @@ import {listOfficialFormRecords} from '../../services/officialFormsApi'
 import React,{useEffect,useMemo,useState}from'react'
 import{Button}from'../UI'
 import OfficialDocumentHeader from './OfficialDocumentHeader'
-import{Eye,Plus,Trash2,Save,Printer,Maximize2,X,Paperclip,FileText,ExternalLink}from'lucide-react'
+import{Eye,Plus,Trash2,Pencil,Save,Printer,Maximize2,X,Paperclip,FileText,ExternalLink}from'lucide-react'
 import{uploadParliamentAchievementAttachment,openParliamentAchievementAttachment,deleteParliamentAchievementAttachment,getParliamentAchievementAttachmentUrl}from'../../services/data'
 import{useRef}from'react'
 
@@ -146,7 +146,7 @@ function AnnualOutputActivityTable({rows=[],onChange,readOnly=false}){
  </section>
 }
 
-export default function GenericOfficialForm({config,title,profile,academic,form,students=[],grades=[],sections=[],teachers=[],onChange,onShowPreview,onSave,onAddGroupSession,groupSessionRecords=[]}){
+export default function GenericOfficialForm({config,title,profile,academic,form,students=[],grades=[],sections=[],teachers=[],onChange,onShowPreview,onSave,onAddGroupSession,groupSessionRecords=[],onEditGroupSession,onDeleteGroupSession}){
  const [goalDialog,setGoalDialog]=React.useState(null)
  const [goalDraft,setGoalDraft]=React.useState({goal:'',outputs:['','','']})
  const [notice,setNotice]=React.useState(null)
@@ -538,10 +538,16 @@ const values=record?.form_data?.values||{};
 const sessionNumber=values['المجموعة العلاجية رقم']||`الجلسة ${index+1}`;
 const topic=values['موضوع الجلسة']||values['المشكلة']||'بدون عنوان';
 const date=values['التاريخ']||record.created_at||record.updated_at||'';
-return <div key={record.id} style={{padding:12,border:'1px solid #e5ece8',borderRadius:10,background:'#fff'}}>
+return <div key={record.id} style={{display:'flex',flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,flexWrap:'nowrap',padding:10,border:'1px solid #e5ece8',borderRadius:10,background:'#fff'}}>
+<div style={{flex:'1 1 150px',minWidth:0}}>
 <strong style={{display:'block',color:'#075b57'}}>{sessionNumber}</strong>
 <span style={{display:'block',marginTop:4,fontSize:13}}>{topic}</span>
 <span style={{display:'block',marginTop:4,fontSize:11,color:'#777'}}>تاريخ الحفظ: {date?String(date).slice(0,10):'غير محدد'}</span>
+</div>
+<div style={{display:'flex',gap:7,flexShrink:0,alignItems:'center'}}>
+ <Button type="button" onClick={()=>onEditGroupSession?.(record)}><Pencil size={14}/> تعديل</Button>
+ <Button type="button" variant="secondary" onClick={()=>onDeleteGroupSession?.(record)}><Trash2 size={14}/> حذف</Button>
+</div>
 </div>
 })}</div>}
 </section>}

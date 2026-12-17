@@ -19,6 +19,17 @@ export default function SiteFooter({ publicPage = false }) {
         <a href="https://www.linkedin.com/in/raed-elsaidi-98b1033a6" target="_blank" rel="noreferrer" title="LinkedIn"><Linkedin size={17}/><span>linkedin.com/in/raed-elsaidi-98b1033a6</span></a>
         <a href="https://wa.me/970599242087" target="_blank" rel="noreferrer" title="WhatsApp"><MessageCircle size={17}/><span>00970599242087</span></a>
       </div>
+      <div className="reference-footer-mobile">
+        <div className="reference-footer-mobile-copy">
+          © جميع الحقوق محفوظة 2026 — وزارة التربية والتعليم
+        </div>
+        <div className="reference-footer-mobile-links">
+          <span className="reference-footer-developer">برمجة وتطوير: Eng. Raed Elsaidi</span>
+          <a href="mailto:elsaidiraed@gmail.com" title="البريد الإلكتروني"><Mail size={17}/></a>
+          <a href="https://www.linkedin.com/in/raed-elsaidi-98b1033a6" target="_blank" rel="noreferrer" title="LinkedIn"><Linkedin size={17}/></a>
+          <a href="https://wa.me/970599242087" target="_blank" rel="noreferrer" title="WhatsApp"><MessageCircle size={17}/></a>
+        </div>
+      </div>
     </footer>
   }
 

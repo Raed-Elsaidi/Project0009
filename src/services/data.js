@@ -691,9 +691,9 @@ export async function uploadParliamentAchievementAttachment(file) {
   const profile = await currentProfile();
   if (!profile?.id) throw new Error('انتهت جلسة الدخول.');
   if (!file) return null;
-  if (file.size > 10 * 1024 * 1024) throw new Error('حجم الملف يجب ألا يتجاوز 10 MB.');
-  const allowed = /\.(png|jpe?g|gif|webp|bmp|pdf|docx?|xlsx?|pptx?|od[tp])$/i;
-  if (!allowed.test(file.name)) throw new Error('نوع الملف غير مدعوم. أرفق صورة أو ملف Office أو PDF.');
+  if (file.size > 50 * 1024 * 1024) throw new Error('حجم الملف يجب ألا يتجاوز 50 MB.');
+  const allowed = /\.(png|jpe?g|gif|webp|bmp|mp4|webm|mov|m4v|3gp|ogv|pdf|docx?|xlsx?|pptx?|od[tp])$/i;
+  if (!allowed.test(file.name)) throw new Error('نوع الملف غير مدعوم. أرفق صورة أو فيديو أو ملف Office أو PDF.');
   // Use the same single-folder object-key shape as the working ministry-correspondence uploads.
   // Keep the original filename only as metadata; never place user-supplied filename characters in the storage key.
   const extension = file.name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || 'bin';

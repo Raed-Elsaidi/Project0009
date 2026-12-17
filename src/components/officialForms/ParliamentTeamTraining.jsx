@@ -108,7 +108,7 @@ export default function ParliamentTeamTraining({profile,academic,form,onChange,o
 
    <div style={{borderTop:'1px solid #e8ddcd',paddingTop:18}}>
     <label style={labelStyle}><Paperclip size={16} style={{verticalAlign:'middle',marginLeft:5}}/> المرفقات</label>
-    <input ref={fileRef} type="file" multiple onChange={uploadFiles} accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp" style={{display:'none'}}/>
+    <input ref={fileRef} type="file" multiple onChange={uploadFiles} accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.webm,.mov,.m4v,.3gp,.ogv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp" style={{display:'none'}}/>
     <Button variant="secondary" onClick={()=>fileRef.current?.click()} disabled={uploading}><Paperclip size={15}/>{uploading?'جارٍ رفع الملفات...':'إضافة مرفقات'}</Button>
     <div style={{display:'grid',gap:8,marginTop:12}}>
      {attachments.map((file,index)=><div key={file.storage_path||index} style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,padding:10,border:'1px solid #e5d8c5',borderRadius:10,background:'#fff'}}>

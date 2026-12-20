@@ -5104,3 +5104,10 @@ body, #root { font-family: var(--font-app); }
 .focused-interviews-official .official-doc-table thead th{
   background:#f1dfb4 !important;
 }
+
+
+.focused-reviews-title{
+  font-size:13px !important;
+  line-height:1.5 !important;
+  font-weight:600 !important;
+}

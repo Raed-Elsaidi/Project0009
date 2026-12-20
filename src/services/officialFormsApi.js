@@ -21,7 +21,7 @@ async function request(path, options = {}) {
     throw new Error('تعذر الاتصال بخادم النظام. تأكد من تشغيل السيرفر.')
   }
   const result = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(result.error || 'تعذر تنفيذ العملية.')
+  if (!response.ok) throw new Error((result.error || 'تعذر تنفيذ العملية.') + ' (HTTP ' + response.status + ')')
   return result
 }
 
@@ -97,4 +97,18 @@ export async function deleteSchoolTeacher(teacherId) {
       teacher_id: teacherId
     })
   });
+}
+
+export async function closeFocusedInterviewFile(fileId) {
+  return request('/api/focused-interviews/close', {
+    method: 'POST',
+    body: JSON.stringify({ file_id: fileId })
+  })
+}
+
+export async function reopenFocusedInterviewFile(fileId) {
+  return request('/api/focused-interviews/reopen', {
+    method: 'POST',
+    body: JSON.stringify({ file_id: fileId })
+  })
 }

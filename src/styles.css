@@ -5060,3 +5060,47 @@ body, #root { font-family: var(--font-app); }
     color:#e5c16e !important;
   }
 }
+
+.focused-close-confirm{
+  background:#ffffff !important;
+  color:#243b35 !important;
+  opacity:1 !important;
+  width:min(440px,92vw);
+  padding:28px 22px;
+  border:1px solid #ddd3c2;
+  border-radius:20px;
+  text-align:center;
+  direction:rtl;
+}
+.focused-close-confirm h3{
+  color:#075e56 !important;
+  font-size:23px;
+  font-weight:800;
+}
+.focused-close-confirm p{
+  color:#252525 !important;
+  font-size:18px;
+  font-weight:600;
+  line-height:1.9;
+  opacity:1 !important;
+}
+.focused-close-confirm strong{
+  color:#075e56 !important;
+  font-weight:900;
+}
+
+.focused-close-error{
+  color:#b42318 !important;
+  background:#fff0ee;
+  border:1px solid #f2b8b5;
+  border-radius:10px;
+  padding:10px;
+  font-size:15px !important;
+  font-weight:700 !important;
+}
+
+
+/* تنسيق معاينة المقابلات الفردية المركزة */
+.focused-interviews-official .official-doc-table thead th{
+  background:#f1dfb4 !important;
+}

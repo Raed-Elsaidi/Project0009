@@ -747,10 +747,108 @@ app.delete('/api/official-forms', async (req, res) => {
   }
 });
 
+
+app.post('/api/focused-interviews/close', async (req, res) => {
+  try {
+    if (!db) return res.status(503).json({ error: 'خادم قاعدة البيانات غير جاهز.' });
+
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت جلسة الدخول.' });
+    if (profile.role !== 'COUNSELOR') {
+      return res.status(403).json({ error: 'غير مصرح لك بإغلاق هذا الملف.' });
+    }
+
+    const fileId = String(req.body?.file_id || '').trim();
+    if (!fileId) return res.status(400).json({ error: 'ملف الطالب غير محدد.' });
+
+    const { data: file, error: findError } = await db
+      .from('focused_interview_student_files')
+      .select('id, counselor_id, school_id, status')
+      .eq('id', fileId)
+      .maybeSingle();
+
+    if (findError) throw findError;
+    if (!file) {
+      return res.status(404).json({ error: 'الملف غير موجود في قاعدة بيانات الخادم.' });
+    }
+    if (file.counselor_id !== profile.id) {
+      return res.status(403).json({ error: 'معرّف المرشد لا يطابق مالك الملف.' });
+    }
+    if (profile.school_id && file.school_id !== profile.school_id) {
+      return res.status(403).json({ error: 'المدرسة المرتبطة بالحساب لا تطابق مدرسة الملف.' });
+    }
+    if (file.status === 'closed') {
+      return res.status(409).json({ error: 'الملف مغلق مسبقًا.' });
+    }
+
+    const { data, error } = await db
+      .from('focused_interview_student_files')
+      .update({ status: 'closed', closed_at: new Date().toISOString() })
+      .eq('id', fileId)
+      .eq('counselor_id', profile.id)
+      .eq('school_id', file.school_id)
+      .eq('status', 'open')
+      .select('id, status, closed_at')
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data) return res.status(409).json({ error: 'تعذر إغلاق الملف؛ ربما تم إغلاقه مسبقًا.' });
+
+    return res.json({ success: true, file: data });
+  } catch (error) {
+    console.error('Focused interview close error:', error);
+    return res.status(500).json({ error: error.message || 'تعذر إغلاق الملف.' });
+  }
+});
+
+
+app.post('/api/focused-interviews/reopen', async (req, res) => {
+  try {
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت جلسة الدخول.' });
+    if (profile.role !== 'COUNSELOR') return res.status(403).json({ error: 'غير مصرح لك بإعادة فتح الملف.' });
+
+    const fileId = String(req.body?.file_id || '').trim();
+    if (!fileId) return res.status(400).json({ error: 'ملف الطالب غير محدد.' });
+
+    const { data: file, error: findError } = await db
+      .from('focused_interview_student_files')
+      .select('id,counselor_id,school_id,status')
+      .eq('id', fileId).maybeSingle();
+
+    if (findError) throw findError;
+    if (!file || file.counselor_id !== profile.id ||
+        (profile.school_id && file.school_id !== profile.school_id)) {
+      return res.status(404).json({ error: 'الملف غير موجود أو غير تابع لحسابك.' });
+    }
+    if (file.status !== 'closed') {
+      return res.status(409).json({ error: 'الملف مفتوح بالفعل.' });
+    }
+
+    const { data, error } = await db
+      .from('focused_interview_student_files')
+      .update({ status: 'open', closed_at: null })
+      .eq('id', fileId).eq('counselor_id', profile.id)
+      .eq('school_id', file.school_id).eq('status', 'closed')
+      .select('id,status,closed_at').maybeSingle();
+
+    if (error) throw error;
+    if (!data) return res.status(409).json({ error: 'تعذرت إعادة فتح الملف.' });
+    return res.json({ success: true, file: data });
+  } catch (error) {
+    console.error('Focused interview reopen error:', error);
+    return res.status(500).json({ error: error.message || 'تعذرت إعادة فتح الملف.' });
+  }
+});
+
 app.get('/health', (_req, res) => res.json({ ok: true, configured: configReady }));
 export default app;
 
-const port = Number(process.env.AUTH_API_PORT) || 8787;
-app.listen(port, '0.0.0.0', () => {
-  console.log(`Auth API listening on port ${port}`);
-});
+// Vercel invokes the exported Express app as a serverless function.
+// Only open a local HTTP listener when running the API directly.
+if (!process.env.VERCEL) {
+  const port = Number(process.env.AUTH_API_PORT) || 8787;
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`Auth API listening on port ${port}`);
+  });
+}

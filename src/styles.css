@@ -5111,3 +5111,28 @@ body, #root { font-family: var(--font-app); }
   line-height:1.5 !important;
   font-weight:600 !important;
 }
+
+/* Events preview: table and attachments heading */
+.event-preview-document .official-entry-table-wrap {
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin-top: 13px !important;
+}
+
+.event-preview-document table.event-activities-table {
+  border: 1px solid #222 !important;
+  border-collapse: collapse !important;
+}
+
+.event-preview-document .event-activities-table thead th {
+  background: #f4e8ca !important;
+  color: #155c55 !important;
+}
+
+.event-preview-document h3:has(+ .event-preview-attachments) {
+  font-size: 12px !important;
+}

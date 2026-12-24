@@ -5156,3 +5156,8 @@ body, #root { font-family: var(--font-app); }
   color: #173f3b !important;
   letter-spacing: 0;
 }
+
+/* Strategic activity cells: match zero-column background */
+.semester-report-grid tbody th.semester-report-activity {
+  background: #fbf5e8 !important;
+}

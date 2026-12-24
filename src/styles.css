@@ -5136,3 +5136,23 @@ body, #root { font-family: var(--font-app); }
 .event-preview-document h3:has(+ .event-preview-attachments) {
   font-size: 12px !important;
 }
+
+
+/* Farid signature font */
+@font-face {
+  font-family: "FaridSignature";
+  src: url("/fonts/farid-arabic.woff2") format("woff2");
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+.official-signature-script,
+.official-signature-block em,
+.signature-placeholder {
+  font-family: "FaridSignature", cursive !important;
+  font-size: 25px !important;
+  font-weight: normal !important;
+  color: #173f3b !important;
+  letter-spacing: 0;
+}

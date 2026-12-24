@@ -1,4 +1,4 @@
-import {listOfficialFormRecords} from '../../services/officialFormsApi'
+import {listOfficialFormRecords,listOfficialFormAttachments,uploadOfficialFormAttachment,deleteOfficialFormAttachment,listOfficialActivityRecords,saveOfficialActivityRecord,deleteOfficialActivityRecord} from '../../services/officialFormsApi'
 import React,{useEffect,useMemo,useState}from'react'
 import{Button}from'../UI'
 import OfficialDocumentHeader from './OfficialDocumentHeader'
@@ -146,10 +146,13 @@ function AnnualOutputActivityTable({rows=[],onChange,readOnly=false}){
  </section>
 }
 
-export default function GenericOfficialForm({config,title,profile,academic,form,students=[],grades=[],sections=[],teachers=[],onChange,onShowPreview,onSave,onAddGroupSession,groupSessionRecords=[],onEditGroupSession,onDeleteGroupSession}){
+export default function GenericOfficialForm({config,title,profile,academic,form,students=[],grades=[],sections=[],teachers=[],onChange,onShowPreview,onSave,onAddGroupSession,groupSessionRecords=[],onEditGroupSession,onDeleteGroupSession,formId,recordId,readOnly=false}){
  const [goalDialog,setGoalDialog]=React.useState(null)
  const [goalDraft,setGoalDraft]=React.useState({goal:'',outputs:['','','']})
  const [notice,setNotice]=React.useState(null)
+ const [editingActivityRecordIndex,setEditingActivityRecordIndex]=React.useState(null)
+ const [editingActivityRecordId,setEditingActivityRecordId]=useState(null)
+ const [activityDeleteIndex,setActivityDeleteIndex]=React.useState(null)
  const isGroupSessionSummary=config===FORM_CONFIGS['group-session-summary']
  const isMeetingForm=config?.meetingForm===true
  const isPrincipalMeeting=config?.principalMeeting===true
@@ -162,7 +165,165 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
  const isParliamentAchievement=config?.parliamentAchievement===true
   const isParliamentPlan=config?.parliamentPlan===true
  const achievementFileInput=useRef(null)
- const [achievementUploading,setAchievementUploading]=useState(false)
+ const officialAttachmentInput=useRef(null)
+ const isOfficialAttachmentForm=['visits','newsletters','morning-radio','seminars-workshops','wall-magazine','posters'].includes(formId)
+ const isOfficialActivityRecordForm=isOfficialAttachmentForm
+ const [officialAttachments,setOfficialAttachments]=useState([])
+ const [officialAttachmentsLoading,setOfficialAttachmentsLoading]=useState(false)
+ const [officialAttachmentsUploading,setOfficialAttachmentsUploading]=useState(false)
+ const [activityRecords,setActivityRecords]=useState([])
+ const [activityRecordsLoading,setActivityRecordsLoading]=useState(false)
+
+const [activityAttachments,setActivityAttachments]=useState({})
+const [activityUploadingId,setActivityUploadingId]=useState(null)
+const [selectedActivityId,setSelectedActivityId]=useState(null)
+const activityAttachmentInput=useRef(null)
+
+useEffect(()=>{
+  let active=true
+  if(!isOfficialActivityRecordForm||!recordId||!activityRecords.length){
+    setActivityAttachments({})
+    return
+  }
+  Promise.all(activityRecords.map(async record=>{
+    try{
+      const items=await listOfficialFormAttachments(recordId,formId,record.id)
+      return [record.id,items]
+    }catch(error){
+      console.error('Activity attachments load error:',error)
+      return [record.id,[]]
+    }
+  })).then(entries=>{
+    if(active)setActivityAttachments(Object.fromEntries(entries))
+  })
+  return()=>{active=false}
+},[activityRecords,formId,recordId,isOfficialActivityRecordForm])
+
+
+
+ useEffect(()=>{
+  let active=true
+  if(!isOfficialAttachmentForm||!recordId){
+   setOfficialAttachments([])
+   setOfficialAttachmentsLoading(false)
+   return
+  }
+  setOfficialAttachmentsLoading(true)
+  listOfficialFormAttachments(recordId,formId)
+   .then(items=>{if(active)setOfficialAttachments(items)})
+   .catch(error=>{if(active)setNotice(error?.message||'تعذر تحميل المرفقات')})
+   .finally(()=>{if(active)setOfficialAttachmentsLoading(false)})
+  return()=>{active=false}
+ },[formId,recordId])
+
+ useEffect(()=>{
+  let active=true
+  if(!isOfficialActivityRecordForm||!recordId){
+   setActivityRecords([])
+   setActivityRecordsLoading(false)
+   return
+  }
+  setActivityRecordsLoading(true)
+  listOfficialActivityRecords(recordId,formId)
+   .then(items=>{if(active)setActivityRecords(items)})
+   .catch(error=>{if(active)setNotice(error?.message||'تعذر تحميل سجلات الأنشطة')})
+   .finally(()=>{if(active)setActivityRecordsLoading(false)})
+  return()=>{active=false}
+ },[formId,recordId,isOfficialActivityRecordForm])
+
+
+ const refreshOfficialAttachments=async()=>{
+  if(!recordId)return
+  const items=await listOfficialFormAttachments(recordId,formId)
+  setOfficialAttachments(items)
+ }
+
+ const uploadOfficialFiles=async event=>{
+  if(isOfficialActivityRecordForm){
+   if(!selectedActivityId){
+    setNotice('اختر نشاطًا أو افتحه للتعديل أولًا.')
+    event.target.value=''
+    return
+   }
+   return uploadActivityFiles(event,selectedActivityId)
+  }
+  const selected=Array.from(event.target.files||[])
+  if(!selected.length)return
+  if(!recordId){
+   setNotice('احفظ النموذج أولًا لإنشاء سجل، ثم أرفق الملفات.')
+   event.target.value=''
+   return
+  }
+  setOfficialAttachmentsUploading(true)
+  try{
+   let uploaded=0
+   for(const file of selected){
+    await uploadOfficialFormAttachment(recordId,formId,file)
+    uploaded++
+   }
+   await refreshOfficialAttachments()
+   setNotice(`تم رفع ${uploaded} مرفق بنجاح`)
+  }catch(error){
+   try{await refreshOfficialAttachments()}catch{}
+   setNotice(error?.message||'تعذر رفع المرفقات')
+  }finally{
+   setOfficialAttachmentsUploading(false)
+   event.target.value=''
+  }
+ }
+
+ const removeOfficialFile=async attachment=>{
+  if(readOnly)return
+  try{
+   await deleteOfficialFormAttachment(attachment.id)
+   setOfficialAttachments(items=>items.filter(item=>item.id!==attachment.id))
+   setNotice('تم حذف المرفق بنجاح')
+  }catch(error){
+   setNotice(error?.message||'تعذر حذف المرفق')
+  }
+ }
+
+const refreshActivityAttachments=async activityId=>{
+  if(!recordId||!activityId)return
+  const items=await listOfficialFormAttachments(recordId,formId,activityId)
+  setActivityAttachments(previous=>({...previous,[activityId]:items}))
+}
+
+const uploadActivityFiles=async(event,activityId=selectedActivityId)=>{
+  const selected=Array.from(event.target.files||[])
+  if(!activityId||!selected.length)return
+  setActivityUploadingId(activityId)
+  try{
+    let uploaded=0
+    for(const file of selected){
+      await uploadOfficialFormAttachment(recordId,formId,file,activityId)
+      uploaded++
+    }
+    await refreshActivityAttachments(activityId)
+    setNotice(`تم رفع ${uploaded} مرفق بنجاح`)
+  }catch(error){
+    setNotice(error?.message||'تعذر رفع المرفقات')
+  }finally{
+    setActivityUploadingId(null)
+    event.target.value=''
+  }
+}
+
+const removeActivityFile=async(activityId,attachment)=>{
+  if(readOnly)return
+  try{
+    await deleteOfficialFormAttachment(attachment.id)
+    setActivityAttachments(previous=>({
+      ...previous,
+      [activityId]:(previous[activityId]||[]).filter(item=>item.id!==attachment.id)
+    }))
+    setNotice('تم حذف المرفق بنجاح')
+  }catch(error){
+    setNotice(error?.message||'تعذر حذف المرفق')
+  }
+}
+
+const [achievementUploading,setAchievementUploading]=useState(false)
  const [parliamentMembers,setParliamentMembers]=useState([])
  const [rosterGrade,setRosterGrade]=useState('')
  const [rosterSection,setRosterSection]=useState('')
@@ -177,7 +338,7 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
  const rosterSections=sections.filter(x=>!rosterGrade||String(x.grade_id)===String(rosterGrade))
  const rosterMatches=students.filter(x=>(!rosterGrade||String(x.grade_id)===String(rosterGrade))&&(!rosterSection||String(x.section_id)===String(rosterSection)))
  const addRosterStudent=()=>{const student=students.find(x=>String(x.id)===String(rosterStudent));if(!student)return;if(rows.some(r=>String(r.student_id)===String(student.id))){setNotice('هذا الطالب مضاف بالفعل.');return}const gradeName=student.grades?.name||grades.find(g=>String(g.id)===String(student.grade_id))?.name||'';const sectionName=student.sections?.name||sections.find(x=>String(x.id)===String(student.section_id))?.name||'';onChange({...form,rows:[...rows,{student_id:student.id,name:student.full_name,grade_id:student.grade_id,section_id:student.section_id,grade:gradeName,section:sectionName,role:'',notes:''}]});setRosterStudent('')}
- const baseRows=isStudentRoster?(form.rows||[]).filter(r=>r?.student_id||r?.name):form.rows?.length?form.rows:idAnnualPlan(config)?[]:[newRow()]
+ const baseRows=isOfficialActivityRecordForm?activityRecords.map(record=>record.activity_data||{}):isStudentRoster?(form.rows||[]).filter(r=>r?.student_id||r?.name):form.rows?.length?form.rows:idAnnualPlan(config)?[]:[newRow()]
     const requiredAnnualLabels=['إرشاد جماعي','إرشاد فردي - دراسة حالة','التوجيه الجمعي','أنشطة تفريغ','استشارات طلابية']
     const normalizeAnnualLabel=value=>String(value||'').replace(/\s*\(\d+\)\s*$/,'').trim()
     const existingAnnualLabels=new Set(baseRows.map(row=>normalizeAnnualLabel(row['النشاط الاستراتيجي'])))
@@ -242,21 +403,26 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
  },[isMeetingForm,form.rows])
  React.useEffect(()=>{
   if(!isActivityForm)return
+  if(isOfficialActivityRecordForm){
+    const values=form.values||{}
+    if(!values['التاريخ'])onChange({...form,values:{...newRow(),...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':values['اليوم']||dayNameForDate(todayLocal())}:{})}})
+    return
+  }
   if(tableMode){
-   const current=form.rows||[]
-   const values=form.values||{}
-   const needsRows=!current.length||!current[0]?.['التاريخ']
-   const needsValues=fields.length>0&&!values['التاريخ']
-   if(needsRows||needsValues)onChange({
-    ...form,
-    ...(needsRows?{rows:current.length?current.map((row,index)=>index===0?{...row,...newRow()}:row):[newRow()]}:{}),
-    ...(needsValues?{values:{...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':dayNameForDate(todayLocal())}:{})}}:{})
-   })
-   return
+    const current=form.rows||[]
+    const values=form.values||{}
+    const needsRows=!current.length||!current[0]?.['التاريخ']
+    const needsValues=fields.length>0&&!values['التاريخ']
+    if(needsRows||needsValues)onChange({
+      ...form,
+      ...(needsRows?{rows:current.length?current.map((row,index)=>index===0?{...row,...newRow()}:row):[newRow()]}:{}),
+      ...(needsValues?{values:{...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':dayNameForDate(todayLocal())}:{})}}:{})
+    })
+    return
   }
   const values=form.values||{}
   if(!values['التاريخ'])onChange({...form,values:{...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':dayNameForDate(todayLocal())}:{})}})
- },[isActivityForm,form.rows,form.values])
+},[isActivityForm,isOfficialActivityRecordForm,form.rows,form.values])
  const updateRow=(i,k,v)=>onChange({...form,rows:rows.map((r,idx)=>idx===i?{...r,[k]:v}:r)})
  const chooseStudent=(studentId)=>{const st=students.find(x=>String(x.id)===String(studentId));if(!st)return;const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';const section=st.sections?.name||sections.find(x=>String(x.id)===String(st.section_id))?.name||'';const values={...(form.values||{}),student_id:st.id,...(config.consultationsMonitor?{'الطالب/الشخص':st.full_name,'التاريخ':form.values?.['التاريخ']||todayLocal()}:{})};if((config.fields||[]).includes('اسم الطالب')){values['اسم الطالب']=st.full_name;values['الصف والشعبة']=[grade,section].filter(Boolean).join(' / ')}if((config.fields||[]).includes('الطالب')){values['الطالب']=st.full_name;values['الصف']=grade;values['الشعبة']=section}onChange({...form,values})}
  const updateParliamentDate=(i,value)=>onChange({...form,rows:rows.map((r,idx)=>idx===i?{...r,'التاريخ':value,'اليوم':dayNameForDate(value)}:r)})
@@ -269,6 +435,61 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
  onChange({...form,rows:[...rows,newRow()]})
 }
  const del=i=>onChange({...form,rows:rows.length>1?rows.filter((_,idx)=>idx!==i):isStudentRoster?[]:[newRow()]})
+ const saveActivityRecord=async()=>{
+  const values={...(form.values||{})}
+  const hasData=(config.fields||[]).some(field=>field!=='اليوم'&&field!=='التاريخ'&&String(values[field]??'').trim()!=='')
+  if(!hasData){setNotice('يرجى إدخال بيانات السجل أولاً.');return}
+  if(!recordId){setNotice('احفظ النموذج أولاً لإنشاء سجل رئيسي.');return}
+  try{
+   const isEditing=Boolean(editingActivityRecordId)
+   const saved=await saveOfficialActivityRecord({
+    recordId,
+    formId,
+    activityData:values,
+    activityId:editingActivityRecordId,
+    sortOrder:isEditing
+     ?(activityRecords.find(item=>item.id===editingActivityRecordId)?.sort_order??0)
+     :activityRecords.length
+   })
+   setActivityRecords(previous=>isEditing
+    ?previous.map(item=>item.id===saved.id?saved:item)
+    :[...previous,saved])
+   setSelectedActivityId(saved.id)
+   onChange({...form,values:newRow()})
+   setEditingActivityRecordIndex(null)
+   setEditingActivityRecordId(null)
+   setNotice(isEditing?'تم تعديل السجل بنجاح':'تمت إضافة السجل بنجاح')
+  }catch(error){
+   setNotice(error?.message||'تعذر حفظ سجل النشاط')
+  }
+ }
+ const editActivityRecord=i=>{
+  const record=activityRecords[i]
+  if(!record)return
+  setEditingActivityRecordIndex(i)
+  setEditingActivityRecordId(record.id)
+  setSelectedActivityId(record.id)
+  onChange({...form,values:{...(record.activity_data||{})}})
+ }
+ const commitActivityRecordDelete=async i=>{
+  const record=activityRecords[i]
+  if(!record)return
+  try{
+   await deleteOfficialActivityRecord(record.id)
+   setActivityRecords(previous=>previous.filter(item=>item.id!==record.id))
+   if(editingActivityRecordId===record.id){
+    onChange({...form,values:newRow()})
+    setEditingActivityRecordIndex(null)
+    setEditingActivityRecordId(null)
+   }else if(editingActivityRecordIndex!==null&&editingActivityRecordIndex>i){
+    setEditingActivityRecordIndex(editingActivityRecordIndex-1)
+   }
+   setNotice('تم حذف السجل ومرفقاته بنجاح')
+  }catch(error){
+   setNotice(error?.message||'تعذر حذف سجل النشاط')
+  }
+ }
+ const deleteActivityRecord=i=>setActivityDeleteIndex(i)
  const updateAnnualOutputRows=(goalIndex,outputIndex,nextRows)=>{
   const key=annualOutputRowsKey(goalIndex,outputIndex)
   onChange({...form,values:{...(form.values||{}),[key]:nextRows}})
@@ -300,7 +521,7 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
  const uploadAchievementFiles=async event=>{const files=Array.from(event.target.files||[]);if(!files.length)return;setAchievementUploading(true);try{const uploaded=[];for(const file of files){uploaded.push(await uploadParliamentAchievementAttachment(file))}onChange({...form,attachments:[...(form.attachments||[]),...uploaded]});setNotice(`تم رفع ${uploaded.length} مرفق بنجاح`)}catch(e){setNotice(e?.message||'تعذر رفع المرفق')}finally{setAchievementUploading(false);event.target.value=''}}
  const removeAchievementFile=async attachment=>{try{await deleteParliamentAchievementAttachment(attachment.storage_path);onChange({...form,attachments:(form.attachments||[]).filter(a=>a.storage_path!==attachment.storage_path)});setNotice('تم حذف المرفق')}catch(e){setNotice(e?.message||'تعذر حذف المرفق')}}
  const openAchievementFile=async attachment=>{try{await openParliamentAchievementAttachment(attachment.storage_path)}catch(e){setNotice(e?.message||'تعذر فتح المرفق')}}
- const fields=config.fields||[];const tableMode=(config.columns||[]).length>0||idAnnualPlan(config)
+ const fields=config.fields||[];const activityRecordColumns=isOfficialActivityRecordForm?fields:(config.columns||[]);const tableMode=(config.columns||[]).length>0||idAnnualPlan(config)||isOfficialActivityRecordForm
  return <div className="generic-form-entry">
    <div className="official-workspace-head"><div><h2>{title}</h2><p>نموذج إدخال إلكتروني — البيانات تنعكس تلقائيًا على النموذج الرسمي.</p></div><div className="official-workspace-actions"><Button onClick={onShowPreview}><Eye size={16}/> عرض النموذج الرسمي</Button><Button variant="secondary" onClick={saveWithNotice}><Save size={16}/> حفظ</Button></div></div>
    <div className="official-entry-card">
@@ -451,14 +672,14 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
      </div><div className="official-rows-head"><strong>أعضاء البرلمان المضافون ({rows.length})</strong></div>
      <div className="official-entry-table-wrap"><table className="official-entry-table parliament-members-table" style={{tableLayout:"fixed",width:"100%"}}><colgroup><col style={{width:"26%"}}/><col style={{width:"13%"}}/><col style={{width:"8%"}}/><col style={{width:"31%"}}/><col style={{width:"17%"}}/><col style={{width:"5%"}}/></colgroup><thead><tr>{config.columns.map(c=><th key={c}>{c}</th>)}<th>حذف</th></tr></thead><tbody>{rows.map((row,i)=><tr key={i}><td>{row.name||row['اسم الطالب']||'—'}</td><td>{row.grade||row['الصف']||'—'}</td><td>{row.section||row['الشعبة']||'—'}</td><td><div className="field"><select value={row.role||''} onChange={e=>updateRow(i,'role',e.target.value)}><option value="">اختر الصفة</option>{PARLIAMENT_ROLES.map((role,index)=><option key={`${index}-${role}`} value={role}>{role}</option>)}</select></div></td><td><div className="field"><input value={row.notes||''} onChange={e=>updateRow(i,'notes',e.target.value)}/></div></td><td><button className="official-delete-row" onClick={()=>del(i)}><Trash2 size={14}/></button></td></tr>)}</tbody></table></div>
     </>:tableMode&&!idAnnualPlan(config)?<>
-      <div className="official-rows-head"><strong>سجل البيانات</strong><Button onClick={add}><Plus size={15}/>{config.consultationsMonitor?'إضافة استشارة':'إضافة سجل'}</Button></div>
-      <div className="official-entry-table-wrap"><table className={`official-entry-table ${idAnnualPlan(config)? "annual-plan-table":""} ${isParliamentMeeting?'parliament-team-meetings-table':''} ${isParliamentAchievement?'parliament-achievements-table':''} ${config.parliamentPlan?'parliament-plan-table':''}`} style={config.healthCases?{tableLayout:'fixed',width:'100%'}:idAnnualPlan(config)||isParliamentMeeting||isParliamentAchievement||config.parliamentPlan?{tableLayout:"fixed",width:"100%"}:undefined}>{config.parliamentPlan&&<colgroup><col style={{width:'16%'}}/><col style={{width:'22%'}}/><col style={{width:'8%'}}/><col style={{width:'19%'}}/><col style={{width:'15%'}}/><col style={{width:'15%'}}/><col style={{width:'5%'}}/></colgroup>}{idAnnualPlan(config)&&<colgroup><col style={{width:"22%"}}/>{Array.from({length:9},(_,i)=><col key={i} style={{width:"5.5%"}}/>)}<col style={{width:"14.25%"}}/><col style={{width:"14.25%"}}/></colgroup>}{isParliamentMeeting&&<colgroup><col style={{width:'10%'}}/><col style={{width:'12%'}}/><col style={{width:'19%'}}/><col style={{width:'23%'}}/><col style={{width:'31%'}}/><col style={{width:'5%'}}/></colgroup>}{isParliamentAchievement&&<colgroup><col style={{width:'10%'}}/><col style={{width:'13%'}}/><col style={{width:'24%'}}/><col style={{width:'20%'}}/><col style={{width:'28%'}}/><col style={{width:'5%'}}/></colgroup>}<thead>{idAnnualPlan(config)?<><tr><th rowSpan={2}>النشاط الاستراتيجي</th><th colSpan={4}>الفصل الأول</th><th colSpan={5}>الفصل الثاني</th><th rowSpan={2}>المسؤول / جهة التنفيذ</th><th rowSpan={2}>ملاحظات</th></tr><tr>{['9','10','11','12','1','2','3','4','5'].map(m=><th key={m}>{m}</th>)}</tr></>:<tr>{config.columns.map(c=><th key={c}>{c}</th>)}<th>حذف</th></tr>}</thead><tbody>{rows.map((row,i)=><tr key={i}>{(idAnnualPlan(config)?['النشاط الاستراتيجي',...annualMonths,'المسؤول / جهة التنفيذ','ملاحظات']:(config.columns||[])).map(c=><td key={c}>{idAnnualPlan(config)&&c==='النشاط الاستراتيجي'?<div className="annual-plan-row-label"><strong>{annualRowLabel(row)}</strong><b>({annualRowTotal(row)})</b></div>:idAnnualPlan(config)&&annualMonths.includes(c)?<div className="field annual-plan-month-field"><input type="number" min="0" step="1" inputMode="numeric" aria-label={`${annualRowLabel(row)} — شهر ${c}`} value={row[c]??'0'} onChange={e=>updateRow(i,c,e.target.value)}/></div>:(isParliamentMeeting||isParliamentAchievement)&&c==='اليوم'?<div className="field"><input value={row[c]||dayNameForDate(row['التاريخ'])} readOnly aria-label="اليوم"/></div>:(isParliamentMeeting||isParliamentAchievement)&&c==='التاريخ'?<div className="field"><input type="date" value={row[c]||''} onChange={e=>updateParliamentDate(i,e.target.value)}/></div>:isParliamentMeeting&&c==='الحضور'?<div className="parliament-attendance-options">{parliamentMembers.length?parliamentMembers.map(member=><label key={member.id}><input type="checkbox" checked={(Array.isArray(row[c])?row[c]:String(row[c]||'').split('،').map(x=>x.trim())).includes(member.name)} onChange={e=>updateAttendance(i,member.name,e.target.checked)}/><span>{member.name}</span></label>):<span className="parliament-attendance-empty">أضف أعضاء البرلمان أولًا من بند الأسماء</span>}</div>:config.multipleConsultationStudents&&c==='اسم الطالب'?<div className="field"><input type="text" value={row['اسم الطالب']||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''} readOnly/></div>:config.hotCasesMonitor&&c==='رمز الطالب'?<div className="field" style={{position:'relative'}}><input type="text" value={row.student_id?(row._studentName||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''):(row._studentSearch||'')} placeholder="ابحث باسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentName:'',_studentSearch:value,'رمز الطالب':'','الصف':''}:r)})}}/>{!row.student_id&&row._studentSearch?.trim()&&<div className="official-student-search-results" style={{position:'relative',zIndex:30,width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>{students.filter(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentName:st.full_name,_studentSearch:'','رمز الطالب':st.student_code||'','الصف':grade}:r)})}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name} — {st.student_code||'بدون رمز'}</button>)}</div>}</div>:config.healthCases&&c==='اسم الطالب'?<div className="field" style={{position:'relative'}}><input type="text" value={row.student_id?row[c]||'':row._studentSearch||''} placeholder="اكتب جزءاً من اسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentSearch:value,[c]:'','التاريخ':value.trim()?(r['التاريخ']||todayLocal()):(r['التاريخ']||''),'الصف والشعبة':''}:r)})}}/>{!row.student_id&&row._studentSearch?.trim()&&<div className="official-student-search-results" style={{position:'relative',width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>{students.filter(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';const section=st.sections?.name||sections.find(x=>String(x.id)===String(st.section_id))?.name||'';onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentSearch:'',[c]:st.full_name,'الصف والشعبة':[grade,section].filter(Boolean).join(' / ')}:r)})}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}{!students.some(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}</div>}</div>:config.consultationsMonitor&&c==='الطالب/الشخص'?<div className="field" style={{position:'relative',minWidth:150}}>
+      <div className="official-rows-head"><strong>سجل البيانات</strong><Button onClick={isOfficialActivityRecordForm?saveActivityRecord:add}><Plus size={15}/>{isOfficialActivityRecordForm?(editingActivityRecordIndex===null?'إضافة سجل':'حفظ التعديل'):config.consultationsMonitor?'إضافة استشارة':'إضافة سجل'}</Button></div>
+      <div className="official-entry-table-wrap"><table className={`official-entry-table ${idAnnualPlan(config)? "annual-plan-table":""} ${isParliamentMeeting?'parliament-team-meetings-table':''} ${isParliamentAchievement?'parliament-achievements-table':''} ${config.parliamentPlan?'parliament-plan-table':''}`} style={config.healthCases?{tableLayout:'fixed',width:'100%'}:idAnnualPlan(config)||isParliamentMeeting||isParliamentAchievement||config.parliamentPlan?{tableLayout:"fixed",width:"100%"}:undefined}>{config.parliamentPlan&&<colgroup><col style={{width:'16%'}}/><col style={{width:'22%'}}/><col style={{width:'8%'}}/><col style={{width:'19%'}}/><col style={{width:'15%'}}/><col style={{width:'15%'}}/><col style={{width:'5%'}}/></colgroup>}{idAnnualPlan(config)&&<colgroup><col style={{width:"22%"}}/>{Array.from({length:9},(_,i)=><col key={i} style={{width:"5.5%"}}/>)}<col style={{width:"14.25%"}}/><col style={{width:"14.25%"}}/></colgroup>}{isParliamentMeeting&&<colgroup><col style={{width:'10%'}}/><col style={{width:'12%'}}/><col style={{width:'19%'}}/><col style={{width:'23%'}}/><col style={{width:'31%'}}/><col style={{width:'5%'}}/></colgroup>}{isParliamentAchievement&&<colgroup><col style={{width:'10%'}}/><col style={{width:'13%'}}/><col style={{width:'24%'}}/><col style={{width:'20%'}}/><col style={{width:'28%'}}/><col style={{width:'5%'}}/></colgroup>}<thead>{idAnnualPlan(config)?<><tr><th rowSpan={2}>النشاط الاستراتيجي</th><th colSpan={4}>الفصل الأول</th><th colSpan={5}>الفصل الثاني</th><th rowSpan={2}>المسؤول / جهة التنفيذ</th><th rowSpan={2}>ملاحظات</th></tr><tr>{['9','10','11','12','1','2','3','4','5'].map(m=><th key={m}>{m}</th>)}</tr></>:<tr>{(isOfficialActivityRecordForm?activityRecordColumns:config.columns||[]).map(c=><th key={c}>{c}</th>)}<th>{isOfficialActivityRecordForm?'الإجراءات':'حذف'}</th></tr>}</thead><tbody>{rows.map((row,i)=><tr key={i}>{(idAnnualPlan(config)?['النشاط الاستراتيجي',...annualMonths,'المسؤول / جهة التنفيذ','ملاحظات']:(isOfficialActivityRecordForm?activityRecordColumns:(config.columns||[]))).map(c=><td key={c}>{isOfficialActivityRecordForm?(c==='اليوم'?(row[c]||dayNameForDate(row['التاريخ'])):(row[c]||'—')):idAnnualPlan(config)&&c==='النشاط الاستراتيجي'?<div className="annual-plan-row-label"><strong>{annualRowLabel(row)}</strong><b>({annualRowTotal(row)})</b></div>:idAnnualPlan(config)&&annualMonths.includes(c)?<div className="field annual-plan-month-field"><input type="number" min="0" step="1" inputMode="numeric" aria-label={`${annualRowLabel(row)} — شهر ${c}`} value={row[c]??'0'} onChange={e=>updateRow(i,c,e.target.value)}/></div>:(isParliamentMeeting||isParliamentAchievement)&&c==='اليوم'?<div className="field"><input value={row[c]||dayNameForDate(row['التاريخ'])} readOnly aria-label="اليوم"/></div>:(isParliamentMeeting||isParliamentAchievement)&&c==='التاريخ'?<div className="field"><input type="date" value={row[c]||''} onChange={e=>updateParliamentDate(i,e.target.value)}/></div>:isParliamentMeeting&&c==='الحضور'?<div className="parliament-attendance-options">{parliamentMembers.length?parliamentMembers.map(member=><label key={member.id}><input type="checkbox" checked={(Array.isArray(row[c])?row[c]:String(row[c]||'').split('،').map(x=>x.trim())).includes(member.name)} onChange={e=>updateAttendance(i,member.name,e.target.checked)}/><span>{member.name}</span></label>):<span className="parliament-attendance-empty">أضف أعضاء البرلمان أولًا من بند الأسماء</span>}</div>:config.multipleConsultationStudents&&c==='اسم الطالب'?<div className="field"><input type="text" value={row['اسم الطالب']||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''} readOnly/></div>:config.hotCasesMonitor&&c==='رمز الطالب'?<div className="field" style={{position:'relative'}}><input type="text" value={row.student_id?(row._studentName||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''):(row._studentSearch||'')} placeholder="ابحث باسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentName:'',_studentSearch:value,'رمز الطالب':'','الصف':''}:r)})}}/>{!row.student_id&&row._studentSearch?.trim()&&<div className="official-student-search-results" style={{position:'relative',zIndex:30,width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>{students.filter(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentName:st.full_name,_studentSearch:'','رمز الطالب':st.student_code||'','الصف':grade}:r)})}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name} — {st.student_code||'بدون رمز'}</button>)}</div>}</div>:config.healthCases&&c==='اسم الطالب'?<div className="field" style={{position:'relative'}}><input type="text" value={row.student_id?row[c]||'':row._studentSearch||''} placeholder="اكتب جزءاً من اسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentSearch:value,[c]:'','التاريخ':value.trim()?(r['التاريخ']||todayLocal()):(r['التاريخ']||''),'الصف والشعبة':''}:r)})}}/>{!row.student_id&&row._studentSearch?.trim()&&<div className="official-student-search-results" style={{position:'relative',width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>{students.filter(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';const section=st.sections?.name||sections.find(x=>String(x.id)===String(st.section_id))?.name||'';onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentSearch:'',[c]:st.full_name,'الصف والشعبة':[grade,section].filter(Boolean).join(' / ')}:r)})}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}{!students.some(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}</div>}</div>:config.consultationsMonitor&&c==='الطالب/الشخص'?<div className="field" style={{position:'relative',minWidth:150}}>
 <input type="text" value={row.student_id?(row[c]||''):(row._studentSearch||'')} placeholder="ابحث باسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentSearch:value,[c]:''}:r)})}}/>
 {!row.student_id&&row._studentSearch?.trim()&&<div style={{position:'relative',zIndex:20,width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:4,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.16)'}}>
 {students.filter(st=>String(st.full_name||'').toLocaleLowerCase().includes(String(row._studentSearch||'').trim().toLocaleLowerCase())).slice(0,15).map(st=><button type="button" key={st.id} onClick={()=>onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentSearch:'',[c]:st.full_name,'التاريخ':r['التاريخ']||todayLocal()}:r)})} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}
 {!students.some(st=>String(st.full_name||'').toLocaleLowerCase().includes(String(row._studentSearch||'').trim().toLocaleLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}
 </div>}
-</div>:<div className="field">{(isParliamentMeeting||isParliamentAchievement||isActivityForm)&&c==='اليوم'?<input value={row[c]||''} readOnly aria-label="اليوم"/>:(isActivityForm&&c==='التاريخ')?<input type="date" value={row[c]||''} onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,[c]:value,...(activityHasDay?{'اليوم':dayNameForDate(value)}:{})}:r)})}}/>:(isParliamentMeeting&&c==='التاريخ')||(isParliamentAchievement&&c==='التاريخ')?<input type="date" value={row[c]||''} onChange={e=>updateParliamentDate(i,e.target.value)}/>: (isParliamentMeeting&&c==='القرارات والتوصيات')||(isParliamentAchievement&&['النشاط (نوعه /اسمه)','الهدف منه','الموجز'].includes(c))||(config.parliamentPlan&&['الهدف الخاص','الإجراءات والأنشطة','النتائج المتوقعة','ملاحظات','مهمة التنفيذ'].includes(c))?<textarea rows={config.parliamentPlan?4:3} value={row[c]||''} onChange={e=>updateRow(i,c,e.target.value)}/>:<input type={(isMeetingForm&&c===dateColumn)|| (config.healthCases&&c==='التاريخ')||(config.consultationsMonitor&&c==='التاريخ')?'date':'text'} value={row[c]||''} onChange={e=>updateRow(i,c,e.target.value)}/>}</div>}</td>)}{!idAnnualPlan(config)&&<td><button className="official-delete-row" onClick={()=>del(i)}><Trash2 size={14}/></button></td>}</tr>)}</tbody></table></div>{(isParliamentAchievement||isParliamentPlan||config.activityPosters)&&<div className="parliament-achievement-attachments"><input ref={achievementFileInput} type="file" hidden multiple accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.webm,.mov,.m4v,.3gp,.ogv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,image/*,video/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAchievementFiles}/><Button variant="secondary" onClick={()=>achievementFileInput.current?.click()} disabled={achievementUploading}><Paperclip size={16}/>{achievementUploading?'جارٍ رفع المرفقات...':config.activityPosters?'إرفاق ملفات':'إضافة المرفقات'}</Button><span className="parliament-achievement-attachment-hint">صور أو فيديوهات أو ملفات Office أو PDF (حتى 50 MB لكل ملف)</span>{(form.attachments||[]).length>0&&<div className="parliament-achievement-attachment-list">{form.attachments.map((a,i)=><div className="parliament-achievement-attachment" key={a.storage_path||i}><FileText size={16}/><span>{a.file_name}</span><button type="button" onClick={()=>openAchievementFile(a)} title="فتح المرفق"><ExternalLink size={14}/></button><button type="button" onClick={()=>removeAchievementFile(a)} title="حذف المرفق"><Trash2 size={14}/></button></div>)}</div>}</div>}
+</div>:<div className="field">{(isParliamentMeeting||isParliamentAchievement||isActivityForm)&&c==='اليوم'?<input value={row[c]||''} readOnly aria-label="اليوم"/>:(isActivityForm&&c==='التاريخ')?<input type="date" value={row[c]||''} onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,[c]:value,...(activityHasDay?{'اليوم':dayNameForDate(value)}:{})}:r)})}}/>:(isParliamentMeeting&&c==='التاريخ')||(isParliamentAchievement&&c==='التاريخ')?<input type="date" value={row[c]||''} onChange={e=>updateParliamentDate(i,e.target.value)}/>: (isParliamentMeeting&&c==='القرارات والتوصيات')||(isParliamentAchievement&&['النشاط (نوعه /اسمه)','الهدف منه','الموجز'].includes(c))||(config.parliamentPlan&&['الهدف الخاص','الإجراءات والأنشطة','النتائج المتوقعة','ملاحظات','مهمة التنفيذ'].includes(c))?<textarea rows={config.parliamentPlan?4:3} value={row[c]||''} onChange={e=>updateRow(i,c,e.target.value)}/>:<input type={(isMeetingForm&&c===dateColumn)|| (config.healthCases&&c==='التاريخ')||(config.consultationsMonitor&&c==='التاريخ')?'date':'text'} value={row[c]||''} onChange={e=>updateRow(i,c,e.target.value)}/>}</div>}</td>)}{!idAnnualPlan(config)&&<td>{isOfficialActivityRecordForm?<><button type="button" onClick={()=>editActivityRecord(i)} aria-label="تعديل السجل" title="تعديل" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",verticalAlign:"middle",width:46,height:46,margin:3,background:"#eaf3f1",color:"#075e59",border:0,borderRadius:10,padding:0,cursor:"pointer"}}><Pencil size={21}/></button><button type="button" className="official-delete-row" onClick={()=>deleteActivityRecord(i)} aria-label="حذف السجل" title="حذف" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",verticalAlign:"middle",width:46,height:46,minWidth:46,margin:3,padding:0,fontSize:0,lineHeight:1,borderRadius:10}}><Trash2 size={21}/></button></>:<button className="official-delete-row" onClick={()=>del(i)}><Trash2 size={14}/></button>}</td>}</tr>)}</tbody></table></div>{(isParliamentAchievement||isParliamentPlan||config.activityPosters)&&<div className="parliament-achievement-attachments"><input ref={achievementFileInput} type="file" hidden multiple accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.webm,.mov,.m4v,.3gp,.ogv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,image/*,video/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAchievementFiles}/><Button variant="secondary" onClick={()=>achievementFileInput.current?.click()} disabled={achievementUploading}><Paperclip size={16}/>{achievementUploading?'جارٍ رفع المرفقات...':config.activityPosters?'إرفاق ملفات':'إضافة المرفقات'}</Button><span className="parliament-achievement-attachment-hint">صور أو فيديوهات أو ملفات Office أو PDF (حتى 50 MB لكل ملف)</span>{(form.attachments||[]).length>0&&<div className="parliament-achievement-attachment-list">{form.attachments.map((a,i)=><div className="parliament-achievement-attachment" key={a.storage_path||i}><FileText size={16}/><span>{a.file_name}</span><button type="button" onClick={()=>openAchievementFile(a)} title="فتح المرفق"><ExternalLink size={14}/></button><button type="button" onClick={()=>removeAchievementFile(a)} title="حذف المرفق"><Trash2 size={14}/></button></div>)}</div>}</div>}
     </>:<div className="generic-fields-grid">{fields.map((f,i)=><React.Fragment key={f}>{config.consultationsMonitor&&f==='الطالب/الشخص'?<div className="field" style={{position:'relative'}}>
 <span>{f}</span>
 <input
@@ -524,6 +745,49 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
 {students.filter(st=>(st.full_name||'').toLowerCase().includes(studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{chooseStudent(st.id);setStudentSearch(st.full_name)}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}
 {!students.some(st=>(st.full_name||'').toLowerCase().includes(studentSearch.trim().toLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}
 </div>}</div>:inputFor(f,form.values?.[f],v=>onChange({...form,values:{...(form.values||{}),[f]:v}}))}</React.Fragment>)}</div>}
+    {isOfficialAttachmentForm&&<section className="parliament-achievement-attachments" style={{margin:'18px 0'}}>
+      <h3 style={{margin:'0 0 10px'}}>مرفقات النموذج</h3>
+      {!readOnly&&<>
+       <input ref={officialAttachmentInput} type="file" hidden multiple
+        accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.webm,.mov,.m4v,.3gp,.ogv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,image/*,video/*,application/pdf"
+        onChange={uploadOfficialFiles}/>
+       <Button variant="secondary"
+        onClick={()=>officialAttachmentInput.current?.click()}
+        disabled={officialAttachmentsUploading||!recordId||
+          (isOfficialActivityRecordForm&&!selectedActivityId)}>
+        <Paperclip size={16}/>
+        {officialAttachmentsUploading?'جارٍ رفع المرفقات...':'إضافة مرفقات'}
+       </Button>
+       {!recordId&&<span className="parliament-achievement-attachment-hint">
+        احفظ النموذج واختر نشاطًا أولًا حتى تتمكن من إرفاق الملفات.
+       </span>}
+      </>}
+      {officialAttachmentsLoading?<p>جارٍ تحميل المرفقات...</p>:
+       (isOfficialActivityRecordForm
+ ? (activityAttachments[selectedActivityId]||[])
+ : officialAttachments).length===0?<p>لا توجد مرفقات لهذا السجل.</p>:
+       <div className="parliament-achievement-attachment-list">
+        {(isOfficialActivityRecordForm
+ ? (activityAttachments[selectedActivityId]||[])
+ : officialAttachments).map((attachment,index)=>
+         <div className="parliament-achievement-attachment" key={attachment.id||index}>
+          <FileText size={16}/>
+          <span>{attachment.file_name||`مرفق ${index+1}`}</span>
+          {(attachment.signed_url||attachment.url)&&
+           <a href={attachment.signed_url||attachment.url}
+            target="_blank" rel="noreferrer" title="فتح المرفق">
+            <ExternalLink size={14}/>
+           </a>}
+          {!readOnly&&
+           <button type="button" onClick={()=>isOfficialActivityRecordForm
+ ?removeActivityFile(selectedActivityId,attachment)
+ :removeOfficialFile(attachment)} title="حذف المرفق">
+            <Trash2 size={14}/>
+           </button>}
+         </div>
+        )}
+       </div>}
+     </section>}
     <div className="official-signature-row"><div><span>اسم المرشد التربوي</span><strong>{profile?.full_name||'—'}</strong><span>اسم المدير</span><strong>{profile?.manager_name||'—'}</strong></div><div><span>التوقيع</span><div className="official-signature-script">{profile?.signature||profile?.full_name||'التوقيع'}</div></div></div>
     <div className="meeting-entry-actions">
 <Button onClick={saveWithNotice}><Save size={16}/> حفظ البيانات</Button>
@@ -552,7 +816,17 @@ return <div key={record.id} style={{display:'flex',flexDirection:'row',alignItem
 })}</div>}
 </section>}
    </div>
-   {goalDialog&&<div role="presentation" style={{position:'fixed',inset:0,zIndex:99999,background:'rgba(0,0,0,.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:18}}>
+   {activityDeleteIndex!==null&&<div role="presentation" onClick={()=>setActivityDeleteIndex(null)} style={{position:'fixed',inset:0,zIndex:100000,background:'rgba(0,0,0,.58)',display:'flex',alignItems:'center',justifyContent:'center',padding:18}}>
+ <div role="dialog" aria-modal="true" aria-labelledby="activity-delete-title" onClick={e=>e.stopPropagation()} style={{background:'#fff',borderRadius:18,padding:24,width:'min(390px,100%)',boxShadow:'0 18px 60px rgba(0,0,0,.3)',direction:'rtl',textAlign:'center'}}>
+  <div style={{width:58,height:58,borderRadius:'50%',background:'#fff0f0',color:'#c62828',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 14px'}}><Trash2 size={27}/></div>
+  <h3 id="activity-delete-title" style={{margin:'0 0 10px',color:'#174b40'}}>تأكيد حذف السجل</h3>
+  <p style={{margin:'0 0 22px',color:'#667085',lineHeight:1.8}}>هل أنت متأكد من حذف هذا السجل؟ لا يمكن التراجع عن هذا الإجراء.</p>
+  <div style={{display:'flex',gap:10,justifyContent:'center'}}>
+   <button type="button" onClick={()=>{commitActivityRecordDelete(activityDeleteIndex);setActivityDeleteIndex(null)}} style={{border:0,borderRadius:10,padding:'11px 20px',background:'#c62828',color:'#fff',fontWeight:700,cursor:'pointer'}}>نعم، احذف</button>
+   <button type="button" onClick={()=>setActivityDeleteIndex(null)} style={{border:'1px solid #d0d5dd',borderRadius:10,padding:'11px 20px',background:'#fff',color:'#344054',fontWeight:600,cursor:'pointer'}}>إلغاء</button>
+  </div>
+ </div>
+</div>}{goalDialog&&<div role="presentation" style={{position:'fixed',inset:0,zIndex:99999,background:'rgba(0,0,0,.55)',display:'flex',alignItems:'center',justifyContent:'center',padding:18}}>
     <div role="dialog" aria-modal="true" style={{background:'#fffaf0',borderRadius:18,padding:22,width:'min(560px,100%)',maxHeight:'85vh',overflowY:'auto',boxShadow:'0 18px 60px rgba(0,0,0,.3)',direction:'rtl'}}>
      {goalDialog.type==='delete'?<><h3>تأكيد حذف الهدف</h3><p>هل أنت متأكد من حذف الهدف الخاص {goalOrdinal(goalDialog.index)} ومخرجاته الثلاثة؟</p><div style={{display:'flex',gap:10,justifyContent:'center'}}><Button onClick={commitGoalDelete}>تأكيد الحذف</Button><Button variant="secondary" onClick={()=>setGoalDialog(null)}>إلغاء</Button></div></>:<><h3>تعديل الهدف الخاص {goalOrdinal(goalDialog.index)}</h3><div className="field"><span>الهدف الخاص</span><textarea rows={2} value={goalDraft.goal} onChange={e=>setGoalDraft(d=>({...d,goal:e.target.value}))}/></div>{goalDraft.outputs.map((v,j)=><div className="field" key={j}><span>المخرج {goalOrdinal(j)}</span><textarea rows={2} value={v} onChange={e=>setGoalDraft(d=>({...d,outputs:d.outputs.map((x,k)=>k===j?e.target.value:x)}))}/></div>)}<div style={{display:'flex',gap:10,justifyContent:'center'}}><Button onClick={commitGoalEdit}>حفظ التعديل</Button><Button variant="secondary" onClick={()=>setGoalDialog(null)}>إلغاء</Button></div></>}
     </div>
@@ -561,8 +835,51 @@ return <div key={record.id} style={{display:'flex',flexDirection:'row',alignItem
  </div>
 }
 
-export function GenericOfficialPreview({title,config,profile,academic,form,students=[],records=[]}){
+export function GenericOfficialPreview({title,config,profile,academic,form,students=[],records=[],formId,recordId}){
  const vals=form.values||{};
+ const isOfficialAttachmentPreview=['visits','newsletters','morning-radio','seminars-workshops','wall-magazine','posters'].includes(formId)
+ const [officialPreviewAttachments,setOfficialPreviewAttachments]=useState([])
+ useEffect(()=>{
+  let active=true
+  if(!isOfficialAttachmentPreview||!recordId){
+   setOfficialPreviewAttachments([])
+   return
+  }
+  listOfficialFormAttachments(recordId,formId)
+   .then(items=>{if(active)setOfficialPreviewAttachments(items)})
+   .catch(()=>{if(active)setOfficialPreviewAttachments([])})
+  return()=>{active=false}
+ },[formId,recordId])
+
+
+ const [activityPreviewRecords,setActivityPreviewRecords]=useState([]);
+ useEffect(()=>{
+  let active=true;
+  if(!isOfficialAttachmentPreview||!recordId){
+   setActivityPreviewRecords([]);
+   return;
+  }
+  (async()=>{
+   try{
+    const activities=await listOfficialActivityRecords(recordId,formId);
+    const entries=await Promise.all((activities||[]).map(async record=>{
+     try{
+      const attachments=await listOfficialFormAttachments(recordId,formId,record.id);
+      return {record,attachments:attachments||[]};
+     }catch(error){
+      console.error('Activity preview attachments error:',error);
+      return {record,attachments:[]};
+     }
+    }));
+    if(active)setActivityPreviewRecords(entries);
+   }catch(error){
+    console.error('Activity preview load error:',error);
+    if(active)setActivityPreviewRecords([]);
+   }
+  })();
+  return()=>{active=false};
+ },[isOfficialAttachmentPreview,recordId,formId]);
+
  const rows=config.groupSessionSummary
   ?records.map(record=>{
     const values=record?.form_data?.values||{};
@@ -584,10 +901,19 @@ export function GenericOfficialPreview({title,config,profile,academic,form,stude
     }));
    })
   :config.healthCases?records.flatMap(record=>(record.form_data?.rows||[]).map(row=>({...row,'اسم الطالب':row['اسم الطالب']||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''}))):config.studentRoster?(form.rows||[]).filter(r=>r?.student_id||r?.name):(form.rows||[]);
- const cols=config.columns||[];
+ const cols=isOfficialAttachmentPreview?(config.columns?.length?config.columns:(config.fields||[])):(config.columns||[]);
  const previewCols=config.consultationsMonitor
   ?['التاريخ','اسم الطالب',...cols.filter(c=>c!=='التاريخ'&&c!=='اسم الطالب'&&c!=='الطالب/الشخص')]
   :cols;
+ const officialPreviewRows=isOfficialAttachmentPreview
+ ?activityPreviewRecords.map(item=>{
+   const row=item.record?.activity_data||{};
+   return Object.fromEntries(previewCols.map(c=>[
+    c,
+    row[c]!==undefined&&row[c]!==null&&row[c]!==''?row[c]:' '
+   ]));
+  })
+ :[];
  const [achievementAttachmentUrls,setAchievementAttachmentUrls]=useState({});
  const [achievementAttachmentStatus,setAchievementAttachmentStatus]=useState({});
  useEffect(()=>{
@@ -610,7 +936,9 @@ export function GenericOfficialPreview({title,config,profile,academic,form,stude
   return()=>{active=false};
  },[config.parliamentAchievement,config.parliamentPlan,config.activityPosters,form.attachments]);
  return <div className={`official-document generic-official-document ${config.parliamentPlan?'parliament-plan-document':''} ${config.annualPlan?'annual-plan-document':''}`}>
-  <OfficialDocumentHeader profile={profile}/>
+      <OfficialDocumentHeader profile={profile}/>
+
+
   <div className="official-doc-heading">
    <h1>{config.teacherMeeting?'نموذج اجتماعات معلمي/ات المدرسة':config.principalMeeting?'نموذج اجتماعات مدير/ة المدرسة':(config.parliamentPlan?'خطة البرلمان الطلابي':title)}</h1>
    <p>للعام الدراسي {academic.yearName||'................'} — الفصل الدراسي {academic.semesterName||'................'}</p>
@@ -646,7 +974,63 @@ export function GenericOfficialPreview({title,config,profile,academic,form,stude
      readOnly
     />
    </section>)}</section>)}
-  </div>:!config.hideFieldsInPreview&&config.fields?.length>0&&<div className={`generic-paper-fields ${config.parliamentPlan?'parliament-plan-goal':''}`}>{config.fields.map(f=><div className="generic-paper-field" key={f}><strong>{f}</strong><span>{vals[f]||'.................................................................'}</span></div>)}</div>}{cols.length>0&&<table className={`official-doc-table ${config.studentRoster?'parliament-members-preview-table':''} ${config.annualPlan?'annual-plan-table':''} ${config.parliamentTeamMeeting?'parliament-team-meetings-preview':''} ${config.parliamentAchievement?'parliament-achievements-preview':''} ${config.parliamentPlan?'parliament-plan-preview-table':''} ${config.healthCases?'health-cases-preview-table':''} ${config.consultationsMonitor?'consultations-monitor-preview-table':''} ${config.groupSessionSummary?'group-session-summary-preview-table':''} ${config.hotCasesPreviewHeader?'hot-cases-preview-header':''}`}>{config.healthCases&&<colgroup><col style={{width:'12%'}}/><col style={{width:'25%'}}/><col style={{width:'15%'}}/><col style={{width:'18%'}}/><col style={{width:'15%'}}/><col style={{width:'15%'}}/></colgroup>}{config.studentRoster&&<colgroup><col style={{width:"26%"}}/><col style={{width:"13%"}}/><col style={{width:"8%"}}/><col style={{width:"31%"}}/><col style={{width:"17%"}}/></colgroup>}{config.parliamentPlan&&<colgroup><col style={{width:'17%'}}/><col style={{width:'23%'}}/><col style={{width:'9%'}}/><col style={{width:'20%'}}/><col style={{width:'16%'}}/><col style={{width:'15%'}}/></colgroup>}{config.parliamentTeamMeeting&&<colgroup><col style={{width:'10%'}}/><col style={{width:'12%'}}/><col style={{width:'19%'}}/><col style={{width:'23%'}}/><col style={{width:'36%'}}/></colgroup>}{config.parliamentAchievement&&<colgroup><col style={{width:'10%'}}/><col style={{width:'13%'}}/><col style={{width:'24%'}}/><col style={{width:'20%'}}/><col style={{width:'33%'}}/></colgroup>}{config.annualPlan&&<colgroup><col style={{width:"22%"}}/>{Array.from({length:9},(_,i)=><col key={i} style={{width:"5.5%"}}/>)}<col style={{width:"14.25%"}}/><col style={{width:"14.25%"}}/></colgroup>}<thead>{config.annualPlan?<><tr><th rowSpan={2}>النشاط الاستراتيجي</th><th colSpan={4}>الفصل الأول</th><th colSpan={5}>الفصل الثاني</th><th rowSpan={2}>المسؤول / جهة التنفيذ</th><th rowSpan={2}>ملاحظات</th></tr><tr>{['9','10','11','12','1','2','3','4','5'].map(m=><th key={m}>{m}</th>)}</tr></>:<tr>{previewCols.map(c=><th key={c}>{c}</th>)}</tr>}</thead><tbody>{(rows.length?rows:[{}]).map((r,i)=><tr key={i}>{config.studentRoster?<><td>{r.name||r['اسم الطالب']||' '}</td><td>{r.grade||r['الصف']||' '}</td><td>{r.section||r['الشعبة']||' '}</td><td>{r.role||' '}</td><td>{r.notes||' '}</td></>:previewCols.map(c=><td key={c}>{config.consultationsMonitor&&c==='اسم الطالب'?(r['اسم الطالب']||'—'):config.annualPlan&&c==='النشاط الاستراتيجي'?`${annualRowLabel(r)} (${annualRowTotal(r)})`:c==='الحضور'?(Array.isArray(r[c])?r[c].join('، '):r[c]||' '):config.parliamentAchievement&&c==='اليوم'?(r[c]||(r['التاريخ']?new Intl.DateTimeFormat('ar',{weekday:'long'}).format(new Date(`${r['التاريخ']}T12:00:00`)):' ')):r[c]||' '}</td>)}</tr>)}</tbody></table>}{(config.parliamentAchievement||config.parliamentPlan||config.activityPosters)&&(form.attachments||[]).length>0&&<section className="parliament-achievement-print-attachments"><h3>المرفقات</h3>{form.attachments.map((a,i)=>{const url=achievementAttachmentUrls[a.storage_path]||'';const name=a.file_name||`مرفق ${i+1}`;const type=(a.mime_type||'').toLowerCase();const isImage=type.startsWith('image/')||/\.(png|jpe?g|gif|webp|bmp)$/i.test(name);const isVideo=type.startsWith('video/')||/\.(mp4|webm|mov|m4v|3gp|ogv)$/i.test(name);const isPdf=type==='application/pdf'||/\.pdf$/i.test(name);const status=achievementAttachmentStatus[a.storage_path]||'loading';return <div className="parliament-achievement-print-attachment" key={a.storage_path||i}><strong>{name}</strong>{isImage&&url?<a className="parliament-achievement-image-link" href={url} target="_blank" rel="noreferrer"><img src={url} alt={name} loading="eager" decoding="sync" onError={e=>{e.currentTarget.style.display='none';setAchievementAttachmentStatus(prev=>({...prev,[a.storage_path]:'image-error'}))}}/></a>:isImage&&status==='loading'?<span>جارٍ تحميل معاينة الصورة…</span>:isImage?<span>تعذّر تحميل الصورة. استخدم رابط فتح / تنزيل المرفق.</span>:isVideo&&url?<video className="parliament-achievement-video-preview" src={url} controls playsInline preload="metadata"/>:isVideo&&status==='loading'?<span>جارٍ تجهيز الفيديو للمعاينة…</span>:isVideo?<span>تعذّر تحميل الفيديو. استخدم رابط فتح / تنزيل المرفق.</span>:isPdf&&url?<iframe title={name} src={url} loading="eager"/>:null}{url&&<a href={url} target="_blank" rel="noreferrer">فتح / تنزيل المرفق: {name}</a>}{!url&&status==='loading'&&<span>جارٍ تجهيز المرفق للمعاينة…</span>}{!url&&status==='error'&&<span>تعذّر إنشاء رابط معاينة لهذا المرفق. تحقق من صلاحيات مخزن الملفات.</span>}</div>})}</section>}
-  <div className="official-signature-block" style={(config.principalMeeting||config.teacherMeeting||config.parentsMeeting)?{direction:'rtl',textAlign:'left',justifyContent:'flex-start'}:undefined}>{(config.principalMeeting||config.teacherMeeting||config.parentsMeeting)?<div style={{textAlign:'left'}}><strong>توقيع المرشد/ة التربوي/ة</strong><span>{profile?.full_name||'........................'}</span></div>:<><div><strong>اسم وتوقيع المرشد/ة التربوي/ة</strong><span>{profile?.full_name||'........................'}</span></div><div><strong>اسم وتوقيع مدير/ة المدرسة</strong><span>{profile?.manager_name||'........................'}</span></div></>}</div>
+  </div>:!isOfficialAttachmentPreview&&!config.hideFieldsInPreview&&config.fields?.length>0&&<div className={`generic-paper-fields ${config.parliamentPlan?'parliament-plan-goal':''}`}>{config.fields.map(f=><div className="generic-paper-field" key={f}><strong>{f}</strong><span>{vals[f]||'.................................................................'}</span></div>)}</div>}{cols.length>0&&<table className={`official-doc-table ${config.studentRoster?'parliament-members-preview-table':''} ${config.annualPlan?'annual-plan-table':''} ${config.parliamentTeamMeeting?'parliament-team-meetings-preview':''} ${config.parliamentAchievement?'parliament-achievements-preview':''} ${config.parliamentPlan?'parliament-plan-preview-table':''} ${config.healthCases?'health-cases-preview-table':''} ${config.consultationsMonitor?'consultations-monitor-preview-table':''} ${config.groupSessionSummary?'group-session-summary-preview-table':''} ${config.hotCasesPreviewHeader?'hot-cases-preview-header':''}`}>{config.healthCases&&<colgroup><col style={{width:'12%'}}/><col style={{width:'25%'}}/><col style={{width:'15%'}}/><col style={{width:'18%'}}/><col style={{width:'15%'}}/><col style={{width:'15%'}}/></colgroup>}{config.studentRoster&&<colgroup><col style={{width:"26%"}}/><col style={{width:"13%"}}/><col style={{width:"8%"}}/><col style={{width:"31%"}}/><col style={{width:"17%"}}/></colgroup>}{config.parliamentPlan&&<colgroup><col style={{width:'17%'}}/><col style={{width:'23%'}}/><col style={{width:'9%'}}/><col style={{width:'20%'}}/><col style={{width:'16%'}}/><col style={{width:'15%'}}/></colgroup>}{config.parliamentTeamMeeting&&<colgroup><col style={{width:'10%'}}/><col style={{width:'12%'}}/><col style={{width:'19%'}}/><col style={{width:'23%'}}/><col style={{width:'36%'}}/></colgroup>}{config.parliamentAchievement&&<colgroup><col style={{width:'10%'}}/><col style={{width:'13%'}}/><col style={{width:'24%'}}/><col style={{width:'20%'}}/><col style={{width:'33%'}}/></colgroup>}{config.annualPlan&&<colgroup><col style={{width:"22%"}}/>{Array.from({length:9},(_,i)=><col key={i} style={{width:"5.5%"}}/>)}<col style={{width:"14.25%"}}/><col style={{width:"14.25%"}}/></colgroup>}<thead>{config.annualPlan?<><tr><th rowSpan={2}>النشاط الاستراتيجي</th><th colSpan={4}>الفصل الأول</th><th colSpan={5}>الفصل الثاني</th><th rowSpan={2}>المسؤول / جهة التنفيذ</th><th rowSpan={2}>ملاحظات</th></tr><tr>{['9','10','11','12','1','2','3','4','5'].map(m=><th key={m}>{m}</th>)}</tr></>:<tr>{previewCols.map(c=><th key={c} style={isOfficialAttachmentPreview?{background:'#f0e2ba',color:'#174b40'}:undefined}>{c}</th>)}</tr>}</thead><tbody>{(isOfficialAttachmentPreview?officialPreviewRows:(rows.length?rows:[{}])).map((r,i)=><tr key={i}>{config.studentRoster?<><td>{r.name||r['اسم الطالب']||' '}</td><td>{r.grade||r['الصف']||' '}</td><td>{r.section||r['الشعبة']||' '}</td><td>{r.role||' '}</td><td>{r.notes||' '}</td></>:previewCols.map(c=><td key={c}>{config.consultationsMonitor&&c==='اسم الطالب'?(r['اسم الطالب']||'—'):config.annualPlan&&c==='النشاط الاستراتيجي'?`${annualRowLabel(r)} (${annualRowTotal(r)})`:c==='الحضور'?(Array.isArray(r[c])?r[c].join('، '):r[c]||' '):config.parliamentAchievement&&c==='اليوم'?(r[c]||(r['التاريخ']?new Intl.DateTimeFormat('ar',{weekday:'long'}).format(new Date(`${r['التاريخ']}T12:00:00`)):' ')):r[c]||' '}</td>)}</tr>)}</tbody></table>}{isOfficialAttachmentPreview&&officialPreviewAttachments.length>0&&
+<section className="parliament-achievement-print-attachments" style={{marginTop:24,direction:'rtl',textAlign:'right'}}>
+ <h3>المرفقات</h3>
+ <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:14}}>
+  {officialPreviewAttachments.map((attachment,index)=>{
+   const name=attachment.file_name||`مرفق ${index+1}`;
+   const url=attachment.signed_url||attachment.url||'';
+   const type=(attachment.mime_type||'').toLowerCase();
+   const isImage=type.startsWith('image/')||/\.(png|jpe?g|gif|webp|bmp)$/i.test(name);
+   return <div key={attachment.id||index} style={{border:'1px solid #ddd',borderRadius:10,padding:10,breakInside:'avoid'}}>
+    <strong style={{display:'block',marginBottom:8}}>{name}</strong>
+    {isImage&&url&&<a href={url} target="_blank" rel="noreferrer">
+     <img src={url} alt={name} loading="eager" decoding="sync" style={{width:'100%',maxHeight:320,objectFit:'contain',borderRadius:8}}/>
+    </a>}
+    {url&&<a href={url} target="_blank" rel="noreferrer">فتح / تنزيل المرفق</a>}
+    {!url&&<span>تعذر تحميل المرفق</span>}
+   </div>;
+  })}
+ </div>
+</section>}{(config.parliamentAchievement||config.parliamentPlan||config.activityPosters)&&(form.attachments||[]).length>0&&<section className="parliament-achievement-print-attachments"><h3>المرفقات</h3>{form.attachments.map((a,i)=>{const url=achievementAttachmentUrls[a.storage_path]||'';const name=a.file_name||`مرفق ${i+1}`;const type=(a.mime_type||'').toLowerCase();const isImage=type.startsWith('image/')||/\.(png|jpe?g|gif|webp|bmp)$/i.test(name);const isVideo=type.startsWith('video/')||/\.(mp4|webm|mov|m4v|3gp|ogv)$/i.test(name);const isPdf=type==='application/pdf'||/\.pdf$/i.test(name);const status=achievementAttachmentStatus[a.storage_path]||'loading';return <div className="parliament-achievement-print-attachment" key={a.storage_path||i}><strong>{name}</strong>{isImage&&url?<a className="parliament-achievement-image-link" href={url} target="_blank" rel="noreferrer"><img src={url} alt={name} loading="eager" decoding="sync" onError={e=>{e.currentTarget.style.display='none';setAchievementAttachmentStatus(prev=>({...prev,[a.storage_path]:'image-error'}))}}/></a>:isImage&&status==='loading'?<span>جارٍ تحميل معاينة الصورة…</span>:isImage?<span>تعذّر تحميل الصورة. استخدم رابط فتح / تنزيل المرفق.</span>:isVideo&&url?<video className="parliament-achievement-video-preview" src={url} controls playsInline preload="metadata"/>:isVideo&&status==='loading'?<span>جارٍ تجهيز الفيديو للمعاينة…</span>:isVideo?<span>تعذّر تحميل الفيديو. استخدم رابط فتح / تنزيل المرفق.</span>:isPdf&&url?<iframe title={name} src={url} loading="eager"/>:null}{url&&<a href={url} target="_blank" rel="noreferrer">فتح / تنزيل المرفق: {name}</a>}{!url&&status==='loading'&&<span>جارٍ تجهيز المرفق للمعاينة…</span>}{!url&&status==='error'&&<span>تعذّر إنشاء رابط معاينة لهذا المرفق. تحقق من صلاحيات مخزن الملفات.</span>}</div>})}</section>}
+
+ {isOfficialAttachmentPreview&&activityPreviewRecords.some(item=>item.attachments.length>0)&&
+  <section className="parliament-achievement-print-attachments" style={{marginTop:24,direction:'rtl',textAlign:'right'}}>
+   <h3>{({
+    visits:'مرفقات الزيارات',
+    newsletters:'مرفقات النشرات',
+    'morning-radio':'مرفقات الإذاعة الصباحية',
+    'seminars-workshops':'مرفقات الندوات وورش العمل',
+    'wall-magazine':'مرفقات المجلة الحائطية',
+    posters:'مرفقات الملصقات'
+  })[formId]||'مرفقات الأنشطة'}</h3>
+   {activityPreviewRecords.map((item,index)=>{
+    if(!item.attachments.length)return null;
+    const data=item.record.activity_data||{};
+    const heading=data['موضوع الزيارة']||data['الجهة/المكان']||data['موضوع النشرة']||data['الموضوع']||data['موضوع الإذاعة']||data['موضوع المجلة']||`النشاط ${index+1}`;
+    return <div key={item.record.id} style={{marginBottom:18,padding:12,border:'1px solid #ddd',borderRadius:10,breakInside:'avoid'}}>
+     <strong style={{display:'block',marginBottom:10}}>{heading}</strong>
+     {(data['التاريخ']||data['اليوم'])&&<p style={{margin:'0 0 10px',fontSize:13}}>{[data['اليوم'],data['التاريخ']].filter(Boolean).join(' — ')}</p>}
+     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(180px,1fr))',gap:12}}>
+      {item.attachments.map((attachment,j)=>{
+       const name=attachment.file_name||`مرفق ${j+1}`;
+       const url=attachment.signed_url||attachment.url||'';
+       const type=(attachment.mime_type||'').toLowerCase();
+       const isImage=type.startsWith('image/')||/\.(png|jpe?g|gif|webp|bmp)$/i.test(name);
+       return <div key={attachment.id||j} style={{border:'1px solid #e5e5e5',borderRadius:8,padding:9,breakInside:'avoid'}}>
+        <strong style={{display:'block',fontSize:13,marginBottom:7}}>{name}</strong>
+        {isImage&&url&&<a href={url} target="_blank" rel="noreferrer">
+         <img src={url} alt={name} loading="eager" decoding="sync" style={{width:'100%',maxHeight:260,objectFit:'contain',borderRadius:6}}/>
+        </a>}
+        {url?<a href={url} target="_blank" rel="noreferrer">فتح / تنزيل المرفق</a>:<span>تعذر تحميل المرفق</span>}
+       </div>;
+      })}
+     </div>
+    </div>;
+   })}
+  </section>
+ }
+<div className="official-signature-block" style={(config.principalMeeting||config.teacherMeeting||config.parentsMeeting)?{direction:'rtl',textAlign:'left',justifyContent:'flex-start'}:undefined}>{(config.principalMeeting||config.teacherMeeting||config.parentsMeeting)?<div style={{textAlign:'left'}}><strong>توقيع المرشد/ة التربوي/ة</strong><span>{profile?.full_name||'........................'}</span></div>:<><div><strong>اسم وتوقيع المرشد/ة التربوي/ة</strong><span>{profile?.full_name||'........................'}</span></div><div><strong>اسم وتوقيع مدير/ة المدرسة</strong><span>{profile?.manager_name||'........................'}</span></div></>}</div>
  </div>
 }

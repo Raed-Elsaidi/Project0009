@@ -156,7 +156,7 @@ export default function OfficialForms(){
  const[showPreview,setShowPreview]=useState(previewOnly),[notice,setNotice]=useState(''),[profile,setProfile]=useState(null),[academic,setAcademic]=useState({years:[],semesters:[],grades:[]}),[schoolSections,setSchoolSections]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('')
 
  const[directorateMeetingRecords,setDirectorateMeetingRecords]=useState([]);
-const[directorateFormRecords,setDirectorateFormRecords]=useState([]);const[activeMeetingRecordId,setActiveMeetingRecordId]=useState(null), [deleteTarget,setDeleteTarget]=useState(null),[meetingRecords,setMeetingRecords]=useState([]),[showMeetingHistory,setShowMeetingHistory]=useState(false),[viewingHistorical,setViewingHistorical]=useState(false)
+const[directorateFormRecords,setDirectorateFormRecords]=useState([]);const[activityRecordIds,setActivityRecordIds]=useState({});const[activeMeetingRecordId,setActiveMeetingRecordId]=useState(null), [deleteTarget,setDeleteTarget]=useState(null),[meetingRecords,setMeetingRecords]=useState([]),[showMeetingHistory,setShowMeetingHistory]=useState(false),[viewingHistorical,setViewingHistorical]=useState(false)
 
  const[annualPlanRecordId,setAnnualPlanRecordId]=useState(null)
  const[groupSessionDeleteTarget,setGroupSessionDeleteTarget]=useState(null)
@@ -165,7 +165,22 @@ const[directorateFormRecords,setDirectorateFormRecords]=useState([]);const[activ
 
  const[students,setStudents]=useState([])
 
- const initial=useMemo(()=>({school_year_id:'',semester_id:'',rows:[createMeetingRow(today,dayName(today))],values:{}}),[]);const[form,setForm]=useState(initial);const documentProfile=useMemo(()=>{const snap=form?._document_snapshot;if(!snap)return profile;return {...profile,full_name:snap.counselor_name||profile?.full_name,manager_name:snap.manager_name||profile?.manager_name}},[profile,form?._document_snapshot])
+ const initial=useMemo(()=>({school_year_id:'',semester_id:'',rows:[createMeetingRow(today,dayName(today))],values:{}}),[]);const[form,setForm]=useState(initial);
+const isIndependentActivityForm = ['visits','newsletters','morning-radio','seminars-workshops','wall-magazine','posters'].includes(id);
+const currentRecordId = isIndependentActivityForm
+  ? (activityRecordIds[id] || null)
+  : activeMeetingRecordId;
+const setCurrentRecordId = value => {
+  if (isIndependentActivityForm) {
+    setActivityRecordIds(prev => ({
+      ...prev,
+      [id]: typeof value === 'function' ? value(prev[id] || null) : value
+    }));
+    return;
+  }
+  setActiveMeetingRecordId(value);
+};
+const documentProfile=useMemo(()=>{const snap=form?._document_snapshot;if(!snap)return profile;return {...profile,full_name:snap.counselor_name||profile?.full_name,manager_name:snap.manager_name||profile?.manager_name}},[profile,form?._document_snapshot])
 
  const isGuidanceFollowup=GUIDANCE_FOLLOWUP_IDS.includes(id)
 
@@ -486,7 +501,7 @@ useEffect(()=>{
 
           school_year_id:form.school_year_id}));
 
-        setActiveMeetingRecordId(sorted[0].id);
+        setCurrentRecordId(sorted[0].id);
 
         return;
 
@@ -536,7 +551,7 @@ useEffect(()=>{
 
             setForm(migrated);
 
-            setActiveMeetingRecordId(saved.id);
+            setCurrentRecordId(saved.id);
 
             localStorage.removeItem(key);
 
@@ -1392,7 +1407,7 @@ const createNewPrincipalMeeting=()=>{
 
    try{
 
-    const saved=await saveOfficialFormRecord({formId:id,profile,form:formToSave,recordId:id==='hot-case-notice'?null:id==='annual-plan'?annualPlanRecordId:activeMeetingRecordId})
+    const saved=await saveOfficialFormRecord({formId:id,profile,form:formToSave,recordId:id==='hot-case-notice'?null:id==='annual-plan'?annualPlanRecordId:currentRecordId})
 
     if(!saved?.id){
 
@@ -1402,7 +1417,7 @@ const createNewPrincipalMeeting=()=>{
 
     if(id==='annual-plan')setAnnualPlanRecordId(saved.id)
 
-    else if(id!=='hot-case-notice')setActiveMeetingRecordId(saved.id)
+    else if(id!=='hot-case-notice')setCurrentRecordId(saved.id)
 
 
 
@@ -1450,19 +1465,19 @@ const createNewPrincipalMeeting=()=>{
 
         semester_id:formToSave.semester_id,values:{}})
 
-      setActiveMeetingRecordId(null)
+      setCurrentRecordId(null)
 
     }
 
     if(id==='hot-cases-monitor'){
       setForm({...initial,school_year_id:formToSave.school_year_id,
         semester_id:formToSave.semester_id})
-      setActiveMeetingRecordId(null)
+      setCurrentRecordId(null)
       setViewingHistorical(false)
       setShowPreview(false)
     }
 
-    setNotice(id==='hot-case-notice'?'تم حفظ البلاغ كسجل مستقل بنجاح.':id==='annual-plan'?(annualPlanRecordId?'تم تحديث الخطة السنوية بنجاح.':'تم حفظ الخطة السنوية بنجاح.'):id==='parliament-members'?(activeMeetingRecordId?'تم تحديث أعضاء البرلمان بنجاح.':'تم حفظ أعضاء البرلمان بنجاح.'):id==='parliament-team-training'?(activeMeetingRecordId?'تم تحديث اللقاء التدريبي بنجاح.':'تم حفظ اللقاء التدريبي بنجاح.'):(activeMeetingRecordId?'تم تحديث الاجتماع الحالي.':'تم حفظ الاجتماع وإضافته إلى السجل.'))
+    setNotice(id==='hot-case-notice'?'تم حفظ البلاغ كسجل مستقل بنجاح.':id==='annual-plan'?(annualPlanRecordId?'تم تحديث الخطة السنوية بنجاح.':'تم حفظ الخطة السنوية بنجاح.'):id==='parliament-members'?(currentRecordId?'تم تحديث أعضاء البرلمان بنجاح.':'تم حفظ أعضاء البرلمان بنجاح.'):id==='parliament-team-training'?(currentRecordId?'تم تحديث اللقاء التدريبي بنجاح.':'تم حفظ اللقاء التدريبي بنجاح.'):(currentRecordId?'تم تحديث الاجتماع الحالي.':'تم حفظ الاجتماع وإضافته إلى السجل.'))
 
    }catch(e){setError(getArabicError(e, 'تعذر حفظ البيانات في قاعدة البيانات.'));throw e}
 
@@ -1557,7 +1572,7 @@ const createNewPrincipalMeeting=()=>{
 
  const databaseRecordTitle=record=>{const v=record?.form_data?.values||{};const r=record?.form_data?.rows?.[0]||{};return v['اللقاء']||v['عنوان اللقاء']||v['اسم الطالب']||v['الطالب']||r['الطالب/الشخص']||r['رمز الطالب']||v['موضوع الاستشارة']||'سجل محفوظ'}
 
- const openDatabaseRecord=record=>{setForm(record.form_data||initial);setActiveMeetingRecordId(record.id);setViewingHistorical(id==='hot-case-notice');setShowMeetingHistory(false);setShowPreview(id==='hot-case-notice');setError('')}
+ const openDatabaseRecord=record=>{setForm(record.form_data||initial);setCurrentRecordId(record.id);setViewingHistorical(id==='hot-case-notice');setShowMeetingHistory(false);setShowPreview(id==='hot-case-notice');setError('')}
 
  const addConsultationForStudent=record=>{
 
@@ -2034,7 +2049,7 @@ if(loading)return previewOnly?<div className="meeting-preview-overlay"><div clas
 
 </div>}
 
-{id==='group-counseling-plan'?<GroupCounselingPlan formId={id}/>:id==='group-session-details'?<GroupAssessment/>:isGuidanceFollowup?<GuidanceMeetingsFollowupEntry meetingLabel={id==='career-guidance-followup'?'لقاءات التوجيه المهني':'لقاءات التوجيه الجمعي'} profile={documentProfile} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} allowAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupEntry profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} today={today} onShowPreview={()=>setShowPreview(true)} onSave={save}/>:id==='semester-report'?<SemesterReportCounts academic={academic} profile={documentProfile}/>:id==='parliament-team-training'?<ParliamentTeamTraining profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} meetingNumber={activeMeetingRecordId?(Number(form.values?.meeting_number)||1):meetingRecords.length+1}/>:<GenericOfficialForm config={config} title={title} profile={documentProfile} academic={academicView} form={form} onChange={(viewingHistorical&&['hot-cases-monitor','hot-case-notice','hot-cases-school','hot-cases-directorate'].includes(id))?()=>{}:viewingHistorical?()=>{}:handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={viewingHistorical?()=>{}:save} teachers={teachers} students={students} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} onAddGroupSession={id==='group-session-summary'?addGroupSession:undefined} groupSessionRecords={id==='group-session-summary'?meetingRecords:[]} onEditGroupSession={editGroupSessionRecord} onDeleteGroupSession={setGroupSessionDeleteTarget}/> }
+{id==='group-counseling-plan'?<GroupCounselingPlan formId={id}/>:id==='group-session-details'?<GroupAssessment/>:isGuidanceFollowup?<GuidanceMeetingsFollowupEntry meetingLabel={id==='career-guidance-followup'?'لقاءات التوجيه المهني':'لقاءات التوجيه الجمعي'} profile={documentProfile} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} allowAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupEntry profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} today={today} onShowPreview={()=>setShowPreview(true)} onSave={save}/>:id==='semester-report'?<SemesterReportCounts academic={academic} profile={documentProfile}/>:id==='parliament-team-training'?<ParliamentTeamTraining profile={documentProfile} academic={academicView} form={form} onChange={handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={save} meetingNumber={activeMeetingRecordId?(Number(form.values?.meeting_number)||1):meetingRecords.length+1}/>:<GenericOfficialForm config={config} title={title} profile={documentProfile} academic={academicView} form={form} formId={id} recordId={currentRecordId} readOnly={viewingHistorical} onChange={(viewingHistorical&&['hot-cases-monitor','hot-case-notice','hot-cases-school','hot-cases-directorate'].includes(id))?()=>{}:viewingHistorical?()=>{}:handleGenericFormChange} onShowPreview={()=>setShowPreview(true)} onSave={viewingHistorical?()=>{}:save} teachers={teachers} students={students} grades={(academic.grades||[]).filter(g=>!profile?.school_id||String(g.school_id)===String(profile.school_id))} sections={schoolSections} onAddGroupSession={id==='group-session-summary'?addGroupSession:undefined} groupSessionRecords={id==='group-session-summary'?meetingRecords:[]} onEditGroupSession={editGroupSessionRecord} onDeleteGroupSession={setGroupSessionDeleteTarget}/> }
 
   </section></div>
 
@@ -2160,7 +2175,7 @@ if(loading)return previewOnly?<div className="meeting-preview-overlay"><div clas
 
    {showMeetingHistory&&isSpecialMeeting&&<div className="meeting-preview-overlay" role="dialog" aria-modal="true"><div className="meeting-preview-modal" style={{height:'min(82vh,760px)',maxWidth:760}}><div className="meeting-preview-toolbar"><div><strong>{isParentsMeeting?'سجل اجتماعات أولياء الأمور':isTeacherMeeting?'سجل اجتماعات معلمي/ات المدرسة':'سجل اجتماعات مدير/ة المدرسة'}</strong><span>مرتبة من الأحدث إلى الأقدم حسب تاريخ الاجتماع</span></div><div className="meeting-preview-actions"><Button variant="secondary" onClick={()=>setShowMeetingHistory(false)}><X size={15}/> إغلاق</Button></div></div><div style={{padding:18,overflowY:'auto',direction:'rtl'}}>{sortedMeetingRecords.length?sortedMeetingRecords.map((record,index)=><div key={record.id} style={{display:'flex',gap:12,alignItems:'center',justifyContent:'space-between',padding:'14px 12px',border:'1px solid #e5d8c5',borderRadius:14,marginBottom:10,background:'#fffdf8'}}><div style={{minWidth:0}}><strong style={{display:'block',color:'#075b57'}}>{meetingRecordTopic(record)}</strong><span style={{display:'block',fontSize:12,color:'#786f65',marginTop:5}}>التاريخ: {meetingRecordDate(record)?new Date(`${String(meetingRecordDate(record)).slice(0,10)}T12:00:00`).toLocaleDateString('en-GB'):'غير محدد'} · عدد الحضور: {record.form_data?.values?.['عدد الحضور']||'—'}</span></div><Button onClick={()=>openPreviousMeeting(record)}><Eye size={15}/> عرض</Button></div>):<div style={{textAlign:'center',padding:36,color:'#81766a'}}>لا توجد اجتماعات محفوظة حتى الآن.</div>}</div></div></div>}
 
-  {showPreview&&<div className="meeting-preview-overlay" role="dialog" aria-modal="true"><div className="meeting-preview-modal"><div className="meeting-preview-toolbar"><div><strong>{viewingHistorical&&isGuidanceFollowup?'معاينة اللقاء المحفوظ':viewingHistorical?'محضر اجتماع سابق':'النموذج الرسمي'}</strong><span>{viewingHistorical?'عرض سجل محفوظ — دون تعديل':'المعاينة الحية — البيانات محدثة مباشرة من نموذج الإدخال'}</span></div><div className="meeting-preview-actions"><Button variant="secondary" onClick={()=>document.querySelector('.meeting-preview-modal .official-document')?.requestFullscreen?.()}><Maximize2 size={15}/> عرض كامل</Button><Button variant="secondary" onClick={print}><Printer size={15}/> طباعة / PDF</Button>{!viewingHistorical&&<Button onClick={save}><Save size={15}/> حفظ</Button>}<Button variant="secondary" onClick={()=>setShowPreview(false)}><X size={15}/> إغلاق</Button></div></div><div className="meeting-paper-wrap">{isGuidanceFollowup?<GuidanceMeetingsFollowupPreview title={title} profile={documentProfile} grades={academic.grades||[]} sections={schoolSections} form={form} academicYear={yearName} showAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupPreview profile={documentProfile} form={form} academic={academicView} directorateRecords={profile?.role==='DIRECTORATE'?directorateMeetingRecords:null}/>:id==='parliament-team-training'?<ParliamentTeamTrainingPreview profile={documentProfile} academic={academicView} form={form}/>:<GenericOfficialPreview title={title} config={config} profile={documentProfile} academic={academicView} form={form} records={meetingRecords} students={students}/>}</div></div></div>}
+  {showPreview&&<div className="meeting-preview-overlay" role="dialog" aria-modal="true"><div className="meeting-preview-modal"><div className="meeting-preview-toolbar"><div><strong>{viewingHistorical&&isGuidanceFollowup?'معاينة اللقاء المحفوظ':viewingHistorical?'محضر اجتماع سابق':'النموذج الرسمي'}</strong><span>{viewingHistorical?'عرض سجل محفوظ — دون تعديل':'المعاينة الحية — البيانات محدثة مباشرة من نموذج الإدخال'}</span></div><div className="meeting-preview-actions"><Button variant="secondary" onClick={()=>document.querySelector('.meeting-preview-modal .official-document')?.requestFullscreen?.()}><Maximize2 size={15}/> عرض كامل</Button><Button variant="secondary" onClick={print}><Printer size={15}/> طباعة / PDF</Button>{!viewingHistorical&&<Button onClick={save}><Save size={15}/> حفظ</Button>}<Button variant="secondary" onClick={()=>setShowPreview(false)}><X size={15}/> إغلاق</Button></div></div><div className="meeting-paper-wrap">{isGuidanceFollowup?<GuidanceMeetingsFollowupPreview title={title} profile={documentProfile} grades={academic.grades||[]} sections={schoolSections} form={form} academicYear={yearName} showAttachments={isGuidanceFollowup}/>:isMeeting?<MeetingFollowupPreview profile={documentProfile} form={form} academic={academicView} directorateRecords={profile?.role==='DIRECTORATE'?directorateMeetingRecords:null}/>:id==='parliament-team-training'?<ParliamentTeamTrainingPreview profile={documentProfile} academic={academicView} form={form}/>:<GenericOfficialPreview title={title} config={config} profile={documentProfile} academic={academicView} form={form} records={meetingRecords} students={students} formId={id} recordId={currentRecordId}/>}</div></div></div>}
 
  </Page>
 

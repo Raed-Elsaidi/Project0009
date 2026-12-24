@@ -112,3 +112,89 @@ export async function reopenFocusedInterviewFile(fileId) {
     body: JSON.stringify({ file_id: fileId })
   })
 }
+
+
+// Official independent activity records
+export async function listOfficialActivityRecords(recordId, formId) {
+  if (!recordId || !formId) throw new Error('معرّف السجل والنموذج مطلوبان.');
+  const params = new URLSearchParams({ record_id: recordId, form_id: formId });
+  const result = await request(`/api/official-activity-records?${params.toString()}`);
+  return result.records || [];
+}
+
+export async function saveOfficialActivityRecord({
+  recordId,
+  formId,
+  activityData,
+  activityId = null,
+  sortOrder = 0
+}) {
+  const result = await request('/api/official-activity-records', {
+    method: 'POST',
+    body: JSON.stringify({
+      record_id: recordId,
+      form_id: formId,
+      activity_id: activityId,
+      activity_data: activityData,
+      sort_order: sortOrder
+    })
+  });
+  return result.record;
+}
+
+export async function deleteOfficialActivityRecord(activityId) {
+  if (!activityId) throw new Error('معرّف سجل النشاط مطلوب.');
+  return request(`/api/official-activity-records/${encodeURIComponent(activityId)}`, {
+    method: 'DELETE'
+  });
+}
+
+// Official form attachments
+export async function listOfficialFormAttachments(recordId, formId, activityId = null) {
+  if (!recordId || !formId) throw new Error('معرّف السجل والنموذج مطلوبان.');
+  const params = new URLSearchParams({ record_id: recordId, form_id: formId });
+  if (activityId) params.set('activity_record_id', activityId);
+  const result = await request(`/api/official-form-attachments?${params.toString()}`);
+  return result.attachments || [];
+}
+
+export async function uploadOfficialFormAttachment(recordId, formId, file, activityId = null) {
+  if (!recordId || !formId) throw new Error('معرّف السجل والنموذج مطلوبان.');
+  const token = getCustomToken();
+
+  if (!token) throw new Error('انتهت جلسة الدخول. سجّل الدخول مرة أخرى.');
+
+  const params = new URLSearchParams({ record_id: recordId, form_id: formId });
+  if (activityId) params.set('activity_record_id', activityId);
+
+  let response;
+  try {
+    response = await fetch(
+      `${apiBase()}/api/official-form-attachments?${params.toString()}`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/octet-stream',
+          'X-File-Name': encodeURIComponent(file.name),
+          'X-File-Type': file.type || 'application/octet-stream'
+        },
+        body: file
+      }
+    );
+  } catch (error) {
+    console.error('Official attachment upload network error:', error);
+    throw new Error(`تعذر الاتصال بخادم النظام: ${error?.message || error}`);
+  }
+
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || 'تعذر رفع المرفق.');
+  return result.attachment;
+}
+
+export async function deleteOfficialFormAttachment(attachmentId) {
+  return request(
+    `/api/official-form-attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' }
+  );
+}

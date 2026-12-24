@@ -7,3 +7,6 @@ dist/
 .DS_Store
 .vscode/
 .idea/
+.env.*
+!.env.example
+server/.env

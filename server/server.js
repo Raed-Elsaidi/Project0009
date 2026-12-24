@@ -20,7 +20,7 @@ const {
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
   res.setHeader('Vary', 'Origin');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Bootstrap-Secret');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Bootstrap-Secret, X-File-Name, X-File-Type');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
@@ -744,6 +744,520 @@ app.delete('/api/official-forms', async (req, res) => {
   } catch (error) {
     console.error('Official health record delete failed:', error);
     return res.status(500).json({ error: 'تعذر حذف سجل الحالة الصحية.' });
+  }
+});
+
+
+
+const OFFICIAL_ATTACHMENT_FORM_IDS = [
+  'visits', 'newsletters', 'morning-radio',
+  'seminars-workshops', 'wall-magazine', 'posters'
+];
+
+const OFFICIAL_ATTACHMENT_BUCKET = 'ministry-correspondence';
+const OFFICIAL_ATTACHMENT_MAX_SIZE = 50 * 1024 * 1024;
+
+async function getAuthorizedOfficialAttachmentRecord(profile, recordId) {
+  const { data: record, error } = await db
+    .from('official_form_records')
+    .select('id, form_id, school_id')
+    .eq('id', recordId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!record || !OFFICIAL_ATTACHMENT_FORM_IDS.includes(record.form_id)) return null;
+  if (!await canAccessSchoolRecords(profile, record.school_id)) return null;
+
+  return record;
+}
+
+
+async function getAuthorizedOfficialActivity(profile, activityId) {
+  const { data: activity, error } = await db
+    .from('official_activity_records')
+    .select('id, record_id, form_id, school_id, activity_data, sort_order')
+    .eq('id', activityId)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!activity || !OFFICIAL_ATTACHMENT_FORM_IDS.includes(activity.form_id)) return null;
+
+  const record = await getAuthorizedOfficialAttachmentRecord(profile, activity.record_id);
+  if (!record || record.form_id !== activity.form_id || record.school_id !== activity.school_id) return null;
+
+  return activity;
+}
+
+app.get('/api/official-activity-records', async (req, res) => {
+  if (!requireReady(res)) return;
+
+  try {
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
+
+    const recordId = String(req.query.record_id || '').trim();
+    const formId = String(req.query.form_id || '').trim();
+
+    if (!recordId || !OFFICIAL_ATTACHMENT_FORM_IDS.includes(formId)) {
+      return res.status(400).json({ error: 'معرّف النموذج أو السجل غير صالح.' });
+    }
+
+    const record = await getAuthorizedOfficialAttachmentRecord(profile, recordId);
+
+    if (!record || record.form_id !== formId) {
+      return res.status(404).json({ error: 'النموذج غير موجود أو لا تملك صلاحية الوصول إليه.' });
+    }
+
+    const { data, error } = await db
+      .from('official_activity_records')
+      .select('id, record_id, form_id, school_id, activity_data, sort_order, created_at, updated_at')
+      .eq('record_id', recordId)
+      .eq('form_id', formId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+    return res.json({ records: data || [] });
+  } catch (error) {
+    console.error('Official activity list failed:', error);
+    return res.status(500).json({ error: 'تعذر جلب سجلات النشاط.' });
+  }
+});
+
+app.post('/api/official-activity-records', async (req, res) => {
+  if (!requireReady(res)) return;
+
+  try {
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
+
+    const recordId = String(req.body?.record_id || '').trim();
+    const formId = String(req.body?.form_id || '').trim();
+    const activityId = String(req.body?.activity_id || '').trim();
+    const activityData = req.body?.activity_data;
+    const sortOrder = Number.isInteger(req.body?.sort_order) ? req.body.sort_order : 0;
+
+    if (!recordId || !OFFICIAL_ATTACHMENT_FORM_IDS.includes(formId)) {
+      return res.status(400).json({ error: 'معرّف النموذج أو السجل غير صالح.' });
+    }
+    if (!activityData || typeof activityData !== 'object' || Array.isArray(activityData)) {
+      return res.status(400).json({ error: 'بيانات النشاط غير صالحة.' });
+    }
+
+    const record = await getAuthorizedOfficialAttachmentRecord(profile, recordId);
+    if (!record || record.form_id !== formId) {
+      return res.status(404).json({ error: 'النموذج غير موجود أو لا تملك صلاحية الوصول إليه.' });
+    }
+
+    let result;
+    if (activityId) {
+      const existing = await getAuthorizedOfficialActivity(profile, activityId);
+      if (!existing || existing.record_id !== recordId || existing.form_id !== formId) {
+        return res.status(404).json({ error: 'سجل النشاط غير موجود.' });
+      }
+
+      const { data, error } = await db
+        .from('official_activity_records')
+        .update({
+          activity_data: activityData,
+          sort_order: sortOrder,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', activityId)
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      result = data;
+    } else {
+      const { data, error } = await db
+        .from('official_activity_records')
+        .insert({
+          record_id: recordId,
+          form_id: formId,
+          school_id: record.school_id,
+          activity_data: activityData,
+          sort_order: sortOrder
+        })
+        .select('*')
+        .single();
+
+      if (error) throw error;
+      result = data;
+    }
+
+    return res.status(activityId ? 200 : 201).json({ record: result });
+  } catch (error) {
+    console.error('Official activity save failed:', error);
+    return res.status(500).json({ error: 'تعذر حفظ سجل النشاط.' });
+  }
+});
+
+app.delete('/api/official-activity-records/:activityId', async (req, res) => {
+  if (!requireReady(res)) return;
+
+  try {
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
+
+    const activityId = String(req.params.activityId || '').trim();
+    const activity = await getAuthorizedOfficialActivity(profile, activityId);
+
+    if (!activity) {
+      return res.status(404).json({ error: 'سجل النشاط غير موجود أو لا تملك صلاحية حذفه.' });
+    }
+
+    const { data: attachments, error: listError } = await db
+      .from('official_form_attachments')
+      .select('id, storage_path')
+      .eq('activity_record_id', activityId);
+
+    if (listError) throw listError;
+
+    const paths = (attachments || []).map(item => item.storage_path).filter(Boolean);
+    if (paths.length) {
+      const { error: storageError } = await db.storage
+        .from(OFFICIAL_ATTACHMENT_BUCKET)
+        .remove(paths);
+
+      if (storageError) throw storageError;
+    }
+
+    if (attachments?.length) {
+      const { error: attachmentDeleteError } = await db
+        .from('official_form_attachments')
+        .delete()
+        .in('id', attachments.map(item => item.id));
+
+      if (attachmentDeleteError) throw attachmentDeleteError;
+    }
+
+    const { error: activityDeleteError } = await db
+      .from('official_activity_records')
+      .delete()
+      .eq('id', activityId);
+
+    if (activityDeleteError) throw activityDeleteError;
+
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Official activity delete failed:', error);
+    return res.status(500).json({ error: 'تعذر حذف سجل النشاط ومرفقاته.' });
+  }
+});
+
+app.get('/api/official-form-attachments', async (req, res) => {
+  if (!requireReady(res)) return;
+
+  try {
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
+
+    const recordId = String(req.query.record_id || '').trim();
+    const formId = String(req.query.form_id || '').trim();
+    const activityRecordId = String(req.query.activity_record_id || '').trim();
+    if (!recordId || !formId) return res.status(400).json({ error: 'معرّف السجل والنموذج مطلوبان.' });
+
+    const record = await getAuthorizedOfficialAttachmentRecord(profile, recordId);
+    if (!record || record.form_id !== formId) return res.status(404).json({ error: 'السجل غير موجود أو لا ينتمي إلى هذا النموذج.' });
+
+    let attachmentsQuery = db
+      .from('official_form_attachments')
+      .select('id, file_name, mime_type, size_bytes, created_at, storage_path');
+
+    if (activityRecordId) {
+      const activity = await getAuthorizedOfficialActivity(profile, activityRecordId);
+      if (!activity || activity.record_id !== recordId || activity.form_id !== formId) {
+        return res.status(404).json({ error: 'سجل النشاط غير موجود.' });
+      }
+      attachmentsQuery = attachmentsQuery.eq('activity_record_id', activityRecordId);
+    } else {
+      attachmentsQuery = attachmentsQuery.eq('record_id', recordId).is('activity_record_id', null);
+    }
+
+    const { data, error } = await attachmentsQuery.order('created_at', { ascending: true });
+
+    if (error) throw error;
+
+    const attachments = await Promise.all((data || []).map(async item => {
+      const { data: signed, error: signedError } = await db.storage
+        .from(OFFICIAL_ATTACHMENT_BUCKET)
+        .createSignedUrl(item.storage_path, 600);
+
+      if (signedError) throw signedError;
+
+      return {
+        id: item.id,
+        file_name: item.file_name,
+        mime_type: item.mime_type,
+        size_bytes: item.size_bytes,
+        created_at: item.created_at,
+        signed_url: signed.signedUrl
+      };
+    }));
+
+    return res.json({ attachments });
+  } catch (error) {
+    console.error('Official attachment list failed:', error);
+    return res.status(500).json({ error: 'تعذر جلب المرفقات.' });
+  }
+});
+
+app.post(
+  '/api/official-form-attachments',
+  express.raw({ type: 'application/octet-stream', limit: '50mb' }),
+  async (req, res) => {
+    if (!requireReady(res)) return;
+
+    let uploadedPath = null;
+
+
+    let uploadedAttachmentId = null;
+    try {
+      const profile = await profileForToken(req);
+      if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
+
+      const recordId = String(req.query.record_id || '').trim();
+    const formId = String(req.query.form_id || '').trim();
+    const activityRecordId = String(req.query.activity_record_id || '').trim();
+      if (!recordId || !formId) return res.status(400).json({ error: 'معرّف السجل والنموذج مطلوبان.' });
+
+      const record = await getAuthorizedOfficialAttachmentRecord(profile, recordId);
+      if (!record || record.form_id !== formId) return res.status(404).json({ error: 'السجل غير موجود أو لا ينتمي إلى هذا النموذج.' });
+    if (activityRecordId) {
+      const activity = await getAuthorizedOfficialActivity(profile, activityRecordId);
+      if (!activity || activity.record_id !== recordId || activity.form_id !== formId) {
+        return res.status(404).json({ error: 'سجل النشاط غير موجود.' });
+      }
+    }
+
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ error: 'الملف فارغ أو غير صالح.' });
+      }
+
+      if (req.body.length > OFFICIAL_ATTACHMENT_MAX_SIZE) {
+        return res.status(413).json({ error: 'حجم الملف يتجاوز 50 ميجابايت.' });
+      }
+
+      let fileName;
+      try {
+        fileName = decodeURIComponent(String(req.headers['x-file-name'] || ''));
+      } catch {
+        return res.status(400).json({ error: 'اسم الملف غير صالح.' });
+      }
+
+      fileName = fileName.split(/[\\/]/).pop().trim();
+
+      const extension = fileName.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+      const allowed = [
+        'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp',
+        'mp4', 'webm', 'mov', 'm4v', '3gp', 'ogv',
+        'pdf', 'doc', 'docx', 'xls', 'xlsx',
+        'ppt', 'pptx', 'odt', 'ods', 'odp'
+      ];
+
+      if (!fileName || !extension || !allowed.includes(extension)) {
+        return res.status(400).json({ error: 'نوع الملف غير مسموح.' });
+      }
+
+      const MIME_TYPES = {
+        png: 'image/png',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        gif: 'image/gif',
+        webp: 'image/webp',
+        bmp: 'image/bmp',
+        mp4: 'video/mp4',
+        webm: 'video/webm',
+        mov: 'video/quicktime',
+        m4v: 'video/x-m4v',
+        '3gp': 'video/3gpp',
+        ogv: 'video/ogg',
+        pdf: 'application/pdf',
+        doc: 'application/msword',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        xls: 'application/vnd.ms-excel',
+        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ppt: 'application/vnd.ms-powerpoint',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        odt: 'application/vnd.oasis.opendocument.text',
+        ods: 'application/vnd.oasis.opendocument.spreadsheet',
+        odp: 'application/vnd.oasis.opendocument.presentation'
+      };
+
+      const mimeType = MIME_TYPES[extension] || 'application/octet-stream';
+
+        const buffer = req.body;
+
+        const hasSignature = (() => {
+          const starts = (hex) => buffer.subarray(0, Buffer.from(hex, 'hex').length)
+            .equals(Buffer.from(hex, 'hex'));
+
+          switch (extension) {
+            case 'png': return starts('89504e470d0a1a0a');
+            case 'jpg':
+            case 'jpeg': return starts('ffd8ff');
+            case 'gif': return /^GIF8[79]a$/.test(buffer.subarray(0, 6).toString('ascii'));
+            case 'webp':
+              return buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+                buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+            case 'bmp': return buffer.subarray(0, 2).toString('ascii') === 'BM';
+            case 'pdf': return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+            case 'mp4':
+            case 'mov':
+            case 'm4v':
+            case '3gp':
+              return buffer.length >= 12 && buffer.subarray(4, 8).toString('ascii') === 'ftyp';
+            case 'webm': return starts('1a45dfa3');
+            case 'ogv': return buffer.subarray(0, 4).toString('ascii') === 'OggS';
+            case 'doc':
+            case 'xls':
+            case 'ppt': return starts('d0cf11e0a1b11ae1');
+            case 'docx':
+            case 'xlsx':
+            case 'pptx':
+            case 'odt':
+            case 'ods':
+            case 'odp': return starts('504b0304');
+            default: return false;
+          }
+        })();
+
+        if (!hasSignature) {
+          return res.status(400).json({
+            error: 'محتوى الملف لا يتوافق مع نوعه أو امتداده.'
+          });
+        }
+
+
+      const storagePath =
+        `${record.school_id}/${recordId}/${activityRecordId || 'general'}/${crypto.randomUUID()}.${extension}`;
+
+      const { error: uploadError } = await db.storage
+        .from(OFFICIAL_ATTACHMENT_BUCKET)
+        .upload(storagePath, req.body, { contentType: mimeType, upsert: false });
+
+      if (uploadError) throw uploadError;
+      uploadedPath = storagePath;
+
+      const { data: attachment, error: insertError } = await db
+        .from('official_form_attachments')
+        .insert({
+          record_id: recordId,
+          activity_record_id: activityRecordId || null,
+        form_id: record.form_id,
+          school_id: record.school_id,
+          uploaded_by: profile.id,
+          file_name: fileName,
+          storage_path: storagePath,
+          mime_type: mimeType,
+          size_bytes: req.body.length
+        })
+        .select('id, file_name, mime_type, size_bytes, created_at, storage_path')
+        .single();
+
+      if (insertError) throw insertError;
+
+
+      uploadedAttachmentId = attachment.id;
+      const { data: signed, error: signedError } = await db.storage
+        .from(OFFICIAL_ATTACHMENT_BUCKET)
+        .createSignedUrl(storagePath, 600);
+
+      if (signedError) throw signedError;
+
+      return res.status(201).json({
+        attachment: {
+          id: attachment.id,
+          file_name: attachment.file_name,
+          mime_type: attachment.mime_type,
+          size_bytes: attachment.size_bytes,
+          created_at: attachment.created_at,
+          signed_url: signed.signedUrl
+        }
+      });
+    } catch (error) {
+      if (uploadedAttachmentId) {
+        try {
+          const { error: cleanupError } = await db
+            .from('official_form_attachments')
+            .delete()
+            .eq('id', uploadedAttachmentId);
+          if (cleanupError) console.error('Attachment metadata cleanup failed:', cleanupError);
+        } catch (cleanupError) {
+          console.error('Attachment metadata cleanup failed:', cleanupError);
+        }
+      }
+      if (uploadedPath) {
+        try {
+          const { error: storageCleanupError } = await db.storage
+            .from(OFFICIAL_ATTACHMENT_BUCKET)
+            .remove([uploadedPath]);
+          if (storageCleanupError) console.error('Attachment storage cleanup failed:', storageCleanupError);
+        } catch (cleanupError) {
+          console.error('Attachment storage cleanup failed:', cleanupError);
+        }
+      }
+      console.error('Official attachment upload failed:', error);
+      return res.status(500).json({ error: 'تعذر رفع المرفق.' });
+    }
+  }
+);
+
+app.delete('/api/official-form-attachments/:attachmentId', async (req, res) => {
+  if (!requireReady(res)) return;
+
+  try {
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
+
+    const attachmentId = String(req.params.attachmentId || '').trim();
+
+    const { data: attachment, error } = await db
+      .from('official_form_attachments')
+      .select('id, record_id, activity_record_id, form_id, storage_path')
+      .eq('id', attachmentId)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!attachment) return res.status(404).json({ error: 'المرفق غير موجود.' });
+
+    const record = await getAuthorizedOfficialAttachmentRecord(profile, attachment.record_id);
+    if (!record) return res.status(403).json({ error: 'لا تملك صلاحية حذف هذا المرفق.' });
+
+    if (attachment.activity_record_id) {
+      const activity = await getAuthorizedOfficialActivity(profile, attachment.activity_record_id);
+      if (!activity || activity.record_id !== attachment.record_id || activity.form_id !== attachment.form_id) {
+        return res.status(403).json({ error: 'النشاط المرتبط بالمرفق غير صالح.' });
+      }
+    }
+
+    const { error: deleteError } = await db
+      .from('official_form_attachments')
+      .delete()
+      .eq('id', attachmentId);
+
+    if (deleteError) throw deleteError;
+
+    const { error: storageError } = await db.storage
+      .from(OFFICIAL_ATTACHMENT_BUCKET)
+      .remove([attachment.storage_path]);
+
+    if (storageError) {
+      console.error('Orphaned attachment storage file:', {
+        attachmentId,
+        storagePath: attachment.storage_path,
+        error: storageError
+      });
+      return res.status(500).json({
+        error: 'حُذف سجل المرفق، لكن تعذر حذف الملف من التخزين.'
+      });
+    }
+
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Official attachment delete failed:', error);
+    return res.status(500).json({ error: 'تعذر حذف المرفق.' });
   }
 });
 

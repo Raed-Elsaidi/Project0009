@@ -2,10 +2,10 @@ import { getArabicError } from '../../utils/errorMessages';
 import React,{useEffect,useMemo,useState} from 'react'
 import { Button } from '../UI'
 import { currentUser,currentProfile,requireSemesterReportClient } from '../../services/data'
-import { listOfficialFormRecords } from '../../services/officialFormsApi'
+import { listOfficialFormRecords, listOfficialActivityRecords } from '../../services/officialFormsApi'
 import OfficialDocumentHeader from './OfficialDocumentHeader'
 
-const MONTHS=[9,10,11,12,1,2,3,4,5]
+const MONTHS=[8,9,10,11,12,1,2,3,4,5]
 const SOURCE_DEFS=[
  {table:'group_sessions',label:'التوجيه الجمعي',dates:['session_date','meeting_date','activity_date','date','created_at'],grouped:true},
  {table:'guidance_sessions',label:'التوجيه المهني',dates:['session_date','guidance_date','activity_date','date','created_at']},
@@ -56,7 +56,7 @@ export default function SemesterReportCounts({academic,profile}){
  const [message,setMessage]=useState('')
  const [previewSemester,setPreviewSemester]=useState(null)
  const selected=semesterList[active]
- const months=active===0?MONTHS.slice(0,4):MONTHS.slice(4)
+ const months=active===0?MONTHS.slice(0,5):MONTHS.slice(5)
 
  const load=async()=>{
   if(!selected||!year?.id||!profile?.id)return
@@ -70,7 +70,43 @@ export default function SemesterReportCounts({academic,profile}){
     ...INTERVIEW_PEOPLE.flatMap(person=>INTERVIEW_TOPICS.map(topic=>({'النشاط الاستراتيجي':`مقابلة مع ${person} (${topic})`})))
    ]
    const unique=new Map()
-   ;[...(rows.length?rows:fallback)].forEach(row=>{
+   ;const annualActivities = [
+  'التوجيه الجمعي',
+  'التوجيه المهني',
+  'اجتماعات البرلمان الطلابي',
+  'رصد ومتابعة المقابلات الفردية المركزة',
+  'اجتماعات مدير/ة المدرسة',
+  'اجتماعات المعلمين',
+  'اجتماعات أولياء الأمور',
+  'الزيارات',
+  'النشرات الإرشادية',
+  'الإذاعة الصباحية',
+  'الندوات والمحاضرات وورش العمل',
+  'الملصقات الإرشادية',
+  'مجلة الحائط',
+  'الفعاليات',
+  'مقابلة مع مدير المدرسة (نفسية)',
+  'مقابلة مع مدير المدرسة (سلوكية)',
+  'مقابلة مع مدير المدرسة (تربوية)',
+  'مقابلة مع معلم (نفسية)',
+  'مقابلة مع معلم (سلوكية)',
+  'مقابلة مع معلم (تربوية)',
+  'مقابلة مع ولي الأمر (نفسية)',
+  'مقابلة مع ولي الأمر (سلوكية)',
+  'مقابلة مع ولي الأمر (تربوية)',
+  'مقابلة مع مؤسسات أخرى (نفسية)',
+  'مقابلة مع مؤسسات أخرى (سلوكية)',
+  'مقابلة مع مؤسسات أخرى (تربوية)',
+  'مقابلة مع تدريب خريجي الجامعات (نفسية)',
+  'مقابلة مع تدريب خريجي الجامعات (سلوكية)',
+  'مقابلة مع تدريب خريجي الجامعات (تربوية)',
+  'إرشاد جماعي',
+  'إرشاد فردي - دراسة حالة',
+  'أنشطة تفريغ',
+  'استشارات طلابية'
+]
+
+;[...rows, ...fallback, ...annualActivities.map(label => ({'النشاط الاستراتيجي':label}))].forEach(row=>{
     const label=cleanLabel(row['النشاط الاستراتيجي']||row.activity||row.label)
     if(label&&!unique.has(label))unique.set(label,{label})
    })
@@ -117,6 +153,51 @@ export default function SemesterReportCounts({academic,profile}){
      ;(record?.form_data?.rows||[]).forEach(row=>add(source.label,row,['التاريخ','meeting_date','date','created_at']))
     })
    }catch(e){console.warn('تعذر قراءة نماذج الاجتماعات',e)}
+   // احتساب الأنشطة الرسمية المستقلة حسب تاريخ التنفيذ
+   try {
+    const activityForms = [
+     {formId:'visits',label:'الزيارات'},
+     {formId:'newsletters',label:'النشرات الإرشادية'},
+     {formId:'morning-radio',label:'الإذاعة الصباحية'},
+     {formId:'seminars-workshops',label:'الندوات والمحاضرات وورش العمل'},
+     {formId:'posters',label:'الملصقات الإرشادية'},
+     {formId:'wall-magazine',label:'مجلة الحائط'}
+    ]
+
+    const officialRecords = await listOfficialFormRecords(
+     activityForms.map(x=>x.formId),
+     year.id,
+     selected.id,
+     profile.school_id
+    )
+
+    await Promise.all(officialRecords
+     .filter(record=>String(record.counselor_id)===String(profile.id))
+     .map(async record=>{
+      const source=activityForms.find(x=>x.formId===record.form_id)
+      if(!source)return
+
+      try{
+       const activities=await listOfficialActivityRecords(record.id,record.form_id)
+       activities.forEach(activity=>{
+        const row={
+         ...(activity.activity_data||{}),
+         counselor_id:record.counselor_id,
+         school_id:record.school_id,
+         school_year_id:record.school_year_id,
+         semester_id:record.semester_id
+        }
+        add(source.label,row,['التاريخ'])
+       })
+      }catch(error){
+       console.warn('تعذر قراءة أنشطة النموذج '+record.form_id,error)
+      }
+     })
+    )
+   }catch(error){
+    console.warn('تعذر قراءة الأنشطة الرسمية المستقلة',error)
+   }
+
    setCounts(next)
    const {data,error}=await client.from('semester_reports').select('id').eq('counselor_id',(await currentUser()).id).eq('school_year_id',year.id).eq('semester_id',selected.id).maybeSingle()
    if(error)throw error
@@ -152,8 +233,8 @@ export default function SemesterReportCounts({academic,profile}){
   <div className="official-entry-section-title"><div><strong>إحصائيات الإنجاز الشهري</strong><span>تُحتسب الأعداد تلقائياً من سجلات الأنشطة المسجلة، وتُطابق أسماء البنود مع الخطة السنوية.</span></div></div>
   <div className="semester-report-semester-actions">{semesterList.slice(0,2).map((s,i)=><div className="semester-report-semester-action" key={s.id}><button type="button" onClick={()=>setActive(i)} className={active===i?'is-active':''}>{i===0?'الفصل الأول':'الفصل الثاني'}</button><Button variant="secondary" onClick={()=>openOfficialPreview(i)}>عرض النموذج الرسمي</Button></div>)}</div>
   <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:10}}><Button variant="secondary" onClick={load} disabled={loading}>{loading?'جارٍ التحديث...':'تحديث الأعداد'}</Button>{loading&&<span>جارٍ احتساب السجلات...</span>}</div>
-  <div className="semester-report-table-wrap"><table className="official-entry-table semester-report-grid"><thead><tr><th className="semester-report-activity">النشاط الاستراتيجي</th>{months.map(m=><th key={m}>{m}</th>)}<th>المجموع</th></tr></thead><tbody>{planRows.map(label=><tr key={label}><th className="semester-report-activity">{label}</th>{months.map(m=><td key={m}>{counts[m]?.[label]??0}</td>)}<td className="semester-report-total">{total(label)}</td></tr>)}</tbody><tfoot><tr><th className="semester-report-activity">مجموع جميع البنود</th><td colSpan={months.length+1} className="semester-report-total">{planRows.reduce((sum,label)=>sum+total(label),0)}</td></tr></tfoot></table></div>
+  <div className="semester-report-table-wrap"><table className="official-entry-table semester-report-grid"><thead><tr><th className="semester-report-activity">النشاط الاستراتيجي/الشهر</th>{months.map(m=><th key={m}>{m}</th>)}<th>المجموع</th></tr></thead><tbody>{planRows.map(label=><tr key={label}><th className="semester-report-activity">{label}</th>{months.map(m=><td key={m}>{counts[m]?.[label]??0}</td>)}<td className="semester-report-total">{total(label)}</td></tr>)}</tbody><tfoot><tr><th className="semester-report-activity">مجموع جميع البنود</th><td colSpan={months.length+1} className="semester-report-total">{planRows.reduce((sum,label)=>sum+total(label),0)}</td></tr></tfoot></table></div>
   <div style={{display:'flex',alignItems:'center',gap:12,marginTop:14,flexWrap:'wrap'}}><Button onClick={save} disabled={busy||loading}>{busy?'جارٍ الحفظ...':'حفظ ملخص التقرير'}</Button>{message&&<span role="status" style={{color:message.startsWith('تم')?'#15803d':'#b45309'}}>{message}</span>}</div>
-  {previewSemester!==null&&!loading&&<div className="semester-report-preview-overlay" role="dialog" aria-modal="true" aria-label="النموذج الرسمي للتقرير الفصلي"><div className="semester-report-preview-toolbar"><strong>النموذج الرسمي — {previewSemester===0?'الفصل الأول':'الفصل الثاني'}</strong><div><Button onClick={()=>window.print()}>طباعة / PDF</Button><Button variant="secondary" onClick={()=>setPreviewSemester(null)}>إغلاق</Button></div></div><div className="semester-report-official-paper"><OfficialDocumentHeader profile={profile}/><div className="semester-report-official-heading"><h1>نموذج التقرير الفصلي حول إنجازات العمل في الخطة</h1><p>للعام الدراسي {yearName} — {previewSemester===0?'الفصل الأول':'الفصل الثاني'}</p>,</div><table className="semester-report-official-table"><thead><tr><th>النشاط الاستراتيجي</th>{(previewSemester===0?MONTHS.slice(0,4):MONTHS.slice(4)).map(m=><th key={m}>{m}</th>)}<th>المجموع</th></tr></thead><tbody>{planRows.map(label=><tr key={label}><th>{label}</th>{(previewSemester===0?MONTHS.slice(0,4):MONTHS.slice(4)).map(m=><td key={m}>{counts[m]?.[label]??0}</td>)}<td>{(previewSemester===0?MONTHS.slice(0,4):MONTHS.slice(4)).reduce((sum,m)=>sum+Number(counts[m]?.[label]||0),0)}</td></tr>)}</tbody><tfoot><tr><th>مجموع جميع البنود</th><td colSpan={(previewSemester===0?MONTHS.slice(0,4):MONTHS.slice(4)).length+1}>{planRows.reduce((sum,label)=>sum+(previewSemester===0?MONTHS.slice(0,4):MONTHS.slice(4)).reduce((sub,m)=>sub+Number(counts[m]?.[label]||0),0),0)}</td></tr></tfoot></table><div className="semester-report-signatures"><div><strong>اسم وتوقيع المرشد/ة التربوي/ة</strong><span>{profile?.full_name||'........................'}</span></div><div><strong>اسم وتوقيع مدير/ة المدرسة</strong><span>{profile?.manager_name||'........................'}</span></div></div></div></div>}
+  {previewSemester!==null&&!loading&&<div className="semester-report-preview-overlay" role="dialog" aria-modal="true" aria-label="النموذج الرسمي للتقرير الفصلي"><div className="semester-report-preview-toolbar"><strong>النموذج الرسمي — {previewSemester===0?'الفصل الأول':'الفصل الثاني'}</strong><div><Button onClick={()=>window.print()}>طباعة / PDF</Button><Button variant="secondary" onClick={()=>setPreviewSemester(null)}>إغلاق</Button></div></div><div className="semester-report-official-paper"><OfficialDocumentHeader profile={profile}/><div className="semester-report-official-heading"><h1>نموذج التقرير الفصلي حول إنجازات العمل في الخطة</h1><p>للعام الدراسي {yearName} — {previewSemester===0?'الفصل الأول':'الفصل الثاني'}</p>,</div><table className="semester-report-official-table"><thead><tr><th>النشاط الاستراتيجي/الشهر</th>{(previewSemester===0?MONTHS.slice(0,5):MONTHS.slice(5)).map(m=><th key={m}>{m}</th>)}<th>المجموع</th></tr></thead><tbody>{planRows.map(label=><tr key={label}><th>{label}</th>{(previewSemester===0?MONTHS.slice(0,5):MONTHS.slice(5)).map(m=><td key={m}>{counts[m]?.[label]??0}</td>)}<td>{(previewSemester===0?MONTHS.slice(0,5):MONTHS.slice(5)).reduce((sum,m)=>sum+Number(counts[m]?.[label]||0),0)}</td></tr>)}</tbody><tfoot><tr><th>مجموع جميع البنود</th><td colSpan={(previewSemester===0?MONTHS.slice(0,5):MONTHS.slice(5)).length+1}>{planRows.reduce((sum,label)=>sum+(previewSemester===0?MONTHS.slice(0,5):MONTHS.slice(5)).reduce((sub,m)=>sub+Number(counts[m]?.[label]||0),0),0)}</td></tr></tfoot></table><div className="semester-report-signatures"><div><strong>اسم وتوقيع المرشد/ة التربوي/ة</strong><span>{profile?.full_name||'........................'}</span></div><div><strong>اسم وتوقيع مدير/ة المدرسة</strong><span>{profile?.manager_name||'........................'}</span></div></div></div></div>}
  </div>
 }

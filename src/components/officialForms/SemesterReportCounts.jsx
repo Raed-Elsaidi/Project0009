@@ -10,7 +10,7 @@ const WEEKLY_ACTIVITY_TYPES=[
  'مقابلة مدير/ة','مقابلة معلم/ة','مقابلة أولياء أمور','مقابلة مؤسسات','مقابلة تدريب خريجي جامعات','مقابلة طالب',
  'اجتماع مدير/ة','اجتماع معلم/ة','اجتماع أولياء أمور',
  'اجتماع برلمان','تدريب برلمان','استشارة طلبة','مقابلة فردية مركزة','دراسة الحالة','ملف ساخن','حالة صحية',
- 'غياب','تأخر','تسرّب','استراحة','دورة','إرشاد فردي','إرشاد جماعي'
+ 'غياب','تأخر','تسرّب','استراحة','دورة','إرشاد جماعي'
 ]
 
 const SOURCE_DEFS=[
@@ -98,12 +98,7 @@ export default function SemesterReportCounts({academic,profile}){
    const next=emptyCounts()
    labels.forEach(label=>months.forEach(month=>{next[month][label]=0}))
    const client=requireSemesterReportClient()
-   let groupIds=[]
-   try{
-    const {data,error}=await client.from('group_counseling_groups').select('id').eq('counselor_id',profile.id)
-    if(error)throw error
-    groupIds=(data||[]).map(x=>String(x.id))
-   }catch{}
+
    const add=(label,row,keys)=>{
     if(!unique.has(label))return
     const date=parseDate(row,keys)
@@ -115,12 +110,11 @@ export default function SemesterReportCounts({academic,profile}){
     if(row.semester_id&&String(row.semester_id)!==String(selected.id))return
     if(next[date.month][label]!==undefined)next[date.month][label]++
    }
-   await Promise.all(SOURCE_DEFS.map(async source=>{
+   await Promise.all(SOURCE_DEFS.filter(source=>!source.grouped).map(async source=>{
     try{
      const {data,error}=await client.from(source.table).select('*')
      if(error)throw error
      ;(data||[]).forEach(row=>{
-      if(source.grouped&&groupIds.length&&!groupIds.includes(String(row.group_id)))return
       if(source.table==='interviews'){
        const person=String(row.person||row.person_type||row.interviewed_person||row.person_interviewed||row.interviewee||'').trim()
        if(person==='طالب')add('مقابلة طالب',row,source.dates)
@@ -128,6 +122,46 @@ export default function SemesterReportCounts({academic,profile}){
      })
     }catch(e){console.warn(`تعذر قراءة ${source.table}`,e)}
    }))
+   // احتساب جلسات التوجيه الجمعي المسجلة في ملف الجلسات
+   const countedGroupSessionIds=new Set()
+   try{
+    const {data:groups,error:groupsError}=await client
+     .from('group_counseling_groups')
+     .select('id,counselor_id,school_id,school_year_id,semester_id')
+     .eq('counselor_id',profile.id)
+     .eq('school_id',profile.school_id)
+     .eq('school_year_id',year.id)
+     .eq('semester_id',selected.id)
+
+    if(groupsError)throw groupsError
+
+    const groupIds=(groups||[]).map(group=>String(group.id))
+    if(groupIds.length){
+     const groupMap=new Map(groups.map(group=>[String(group.id),group]))
+     const {data:sessions,error:sessionsError}=await client
+      .from('group_sessions')
+      .select('id,group_id,session_date')
+      .in('group_id',groupIds)
+
+     if(sessionsError)throw sessionsError
+
+     ;(sessions||[]).forEach(session=>{
+      const group=groupMap.get(String(session.group_id))
+      if(!group)return
+      countedGroupSessionIds.add(String(group.id))
+      add('التوجيه الجمعي',{
+       session_date:session.session_date,
+       counselor_id:group.counselor_id,
+       school_id:group.school_id,
+       school_year_id:group.school_year_id,
+       semester_id:group.semester_id
+      },['session_date'])
+     })
+    }
+   }catch(error){
+    console.warn('تعذر احتساب جلسات التوجيه الجمعي',error)
+   }
+
    // احتساب الأنشطة الرسمية المستقلة حسب تاريخ التنفيذ
    try {
     const activityForms = [
@@ -173,22 +207,66 @@ export default function SemesterReportCounts({academic,profile}){
     console.warn('تعذر قراءة الأنشطة الرسمية المستقلة',error)
    }
 
-   // احتساب جميع بنود الجدول الأسبوعي دون استثناء الحالات
+   // احتساب لقاءات التوجيه المهني من النموذج الرسمي
+try {
+  const careerRecords = await listOfficialFormRecords(
+    ['career-guidance-followup'],
+    year.id,
+    selected.id,
+    profile.school_id
+  )
+
+  ;(careerRecords || [])
+    .filter(record => String(record.counselor_id) === String(profile.id))
+    .forEach(record => {
+      const rows = Array.isArray(record.form_data?.rows)
+        ? record.form_data.rows
+        : []
+
+      rows.forEach(row => {
+        add('التوجيه المهني', {
+          ...row,
+          counselor_id: record.counselor_id,
+          school_id: record.school_id,
+          school_year_id: record.school_year_id,
+          semester_id: record.semester_id
+        }, ['date'])
+      })
+    })
+} catch (error) {
+  console.warn('تعذر احتساب لقاءات التوجيه المهني', error)
+}
+
+// احتساب جميع بنود الجدول الأسبوعي دون استثناء الحالات
    try{
     const {data:weeklyPrograms,error:weeklyError}=await client
      .from('weekly_programs')
-     .select('id,counselor_id,school_id,school_year_id,semester_id,weekly_program_items(activity_type,day_date)')
+     .select('id,counselor_id,school_id,school_year_id,semester_id,weekly_program_items(id,activity_type,day_date,work_record_id,work_route,work_label)')
      .eq('counselor_id',profile.id)
      .eq('school_id',profile.school_id)
      .eq('school_year_id',year.id)
      .eq('semester_id',selected.id)
     if(weeklyError)throw weeklyError
-
     ;(weeklyPrograms||[]).forEach(program=>{
      ;(program.weekly_program_items||[]).forEach(item=>{
-      const label=String(item.activity_type||'').trim()
-      if(!WEEKLY_ACTIVITY_TYPES.includes(label))return
-      add(label,{
+      const activityType=String(item.activity_type||'').trim()
+      const groupGuidanceTypes=['حصة توجيه جمعي','جلسة جمعي']
+
+      if(groupGuidanceTypes.includes(activityType)){
+       const linkedRecordId=String(item.work_record_id||'')
+       if(linkedRecordId&&countedGroupSessionIds.has(linkedRecordId))return
+       add('التوجيه الجمعي',{
+        day_date:item.day_date,
+        counselor_id:program.counselor_id,
+        school_id:program.school_id,
+        school_year_id:program.school_year_id,
+        semester_id:program.semester_id
+       },['day_date'])
+       return
+      }
+
+      if(!WEEKLY_ACTIVITY_TYPES.includes(activityType))return
+      add(activityType,{
        day_date:item.day_date,
        counselor_id:program.counselor_id,
        school_id:program.school_id,

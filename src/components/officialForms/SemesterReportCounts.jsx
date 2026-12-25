@@ -6,21 +6,19 @@ import { listOfficialFormRecords, listOfficialActivityRecords } from '../../serv
 import OfficialDocumentHeader from './OfficialDocumentHeader'
 
 const MONTHS=[8,9,10,11,12,1,2,3,4,5]
+const WEEKLY_ACTIVITY_TYPES=[
+ 'مقابلة مدير/ة','مقابلة معلم/ة','مقابلة أولياء أمور','مقابلة مؤسسات','مقابلة تدريب خريجي جامعات','مقابلة طالب',
+ 'اجتماع مدير/ة','اجتماع معلم/ة','اجتماع أولياء أمور',
+ 'اجتماع برلمان','تدريب برلمان','استشارة طلبة','مقابلة فردية مركزة','دراسة الحالة','ملف ساخن','حالة صحية',
+ 'غياب','تأخر','تسرّب','استراحة','دورة','إرشاد فردي','إرشاد جماعي'
+]
+
 const SOURCE_DEFS=[
  {table:'group_sessions',label:'التوجيه الجمعي',dates:['session_date','meeting_date','activity_date','date','created_at'],grouped:true},
  {table:'guidance_sessions',label:'التوجيه المهني',dates:['session_date','guidance_date','activity_date','date','created_at']},
- {table:'parliament_team_meetings',label:'اجتماعات البرلمان الطلابي',dates:['meeting_date','session_date','date','created_at']},
- {table:'focused_interview_followups',label:'رصد ومتابعة المقابلات الفردية المركزة',dates:['interview_date','followup_date','meeting_day','date','created_at']},
  {table:'interviews',label:'المقابلات',dates:['interview_date','meeting_date','date','created_at']},
- {table:'activities',label:'الأنشطة الإرشادية',dates:['activity_date','date','event_date','created_at']}
 ]
-const MEETING_FORMS=[
- {formId:'meeting-principal',label:'اجتماعات مدير/ة المدرسة'},
- {formId:'meeting-teacher',label:'اجتماعات المعلمين'},
- {formId:'meeting-parents',label:'اجتماعات أولياء الأمور'}
-]
-const INTERVIEW_PEOPLE=['مدير المدرسة','معلم','ولي الأمر','مؤسسات أخرى','تدريب خريجي الجامعات']
-const INTERVIEW_TOPICS=['نفسية','سلوكية','تربوية']
+
 const emptyCounts=()=>Object.fromEntries(MONTHS.map(m=>[m,{}]))
 const parseDate=(row,keys)=>{
  for(const key of keys){
@@ -37,6 +35,12 @@ const parseDate=(row,keys)=>{
  return {month:null,year:null}
 }
 const cleanLabel=value=>String(value||'').replace(/\s*\(\d+\)\s*$/,'').trim()
+const normalizeInterviewLabel=value=>{
+ let label=cleanLabel(value)
+ if(label==='مقابلة مع طالب')label='مقابلة طالب'
+ const match=label.match(/^مقابلة مع (.+?) \((نفسية|سلوكية|تربوية)\)$/)
+ return match?`مقابلة مع ${match[1]}`:label
+}
 const yearContains=(date,year)=>{
  if(!date.year||!year?.start_date||!year?.end_date)return true
  const start=new Date(year.start_date).getFullYear(),end=new Date(year.end_date).getFullYear()
@@ -65,49 +69,28 @@ export default function SemesterReportCounts({academic,profile}){
    let rows=[]
    try{rows=JSON.parse(localStorage.getItem('official-form-annual-plan')||'null')?.rows||[]}catch{}
    const fallback=[
-    ...SOURCE_DEFS.map(x=>({'النشاط الاستراتيجي':x.label})),
-    ...MEETING_FORMS.map(x=>({'النشاط الاستراتيجي':x.label})),
-    ...INTERVIEW_PEOPLE.flatMap(person=>INTERVIEW_TOPICS.map(topic=>({'النشاط الاستراتيجي':`مقابلة مع ${person} (${topic})`})))
+    ...SOURCE_DEFS.filter(x=>x.table!=='interviews').map(x=>({'النشاط الاستراتيجي':x.label})),
+ ...WEEKLY_ACTIVITY_TYPES.map(label=>({'النشاط الاستراتيجي':label}))
    ]
    const unique=new Map()
    ;const annualActivities = [
   'التوجيه الجمعي',
   'التوجيه المهني',
-  'اجتماعات البرلمان الطلابي',
-  'رصد ومتابعة المقابلات الفردية المركزة',
-  'اجتماعات مدير/ة المدرسة',
-  'اجتماعات المعلمين',
-  'اجتماعات أولياء الأمور',
   'الزيارات',
   'النشرات الإرشادية',
   'الإذاعة الصباحية',
   'الندوات والمحاضرات وورش العمل',
   'الملصقات الإرشادية',
   'مجلة الحائط',
-  'الفعاليات',
-  'مقابلة مع مدير المدرسة (نفسية)',
-  'مقابلة مع مدير المدرسة (سلوكية)',
-  'مقابلة مع مدير المدرسة (تربوية)',
-  'مقابلة مع معلم (نفسية)',
-  'مقابلة مع معلم (سلوكية)',
-  'مقابلة مع معلم (تربوية)',
-  'مقابلة مع ولي الأمر (نفسية)',
-  'مقابلة مع ولي الأمر (سلوكية)',
-  'مقابلة مع ولي الأمر (تربوية)',
-  'مقابلة مع مؤسسات أخرى (نفسية)',
-  'مقابلة مع مؤسسات أخرى (سلوكية)',
-  'مقابلة مع مؤسسات أخرى (تربوية)',
-  'مقابلة مع تدريب خريجي الجامعات (نفسية)',
-  'مقابلة مع تدريب خريجي الجامعات (سلوكية)',
-  'مقابلة مع تدريب خريجي الجامعات (تربوية)',
+  'مقابلة طالب',
   'إرشاد جماعي',
-  'إرشاد فردي - دراسة حالة',
+
   'أنشطة تفريغ',
-  'استشارات طلابية'
+
 ]
 
 ;[...rows, ...fallback, ...annualActivities.map(label => ({'النشاط الاستراتيجي':label}))].forEach(row=>{
-    const label=cleanLabel(row['النشاط الاستراتيجي']||row.activity||row.label)
+    const label=normalizeInterviewLabel(row['النشاط الاستراتيجي']||row.activity||row.label)
     if(label&&!unique.has(label))unique.set(label,{label})
    })
    const labels=[...unique.keys()]
@@ -140,19 +123,11 @@ export default function SemesterReportCounts({academic,profile}){
       if(source.grouped&&groupIds.length&&!groupIds.includes(String(row.group_id)))return
       if(source.table==='interviews'){
        const person=String(row.person||row.person_type||row.interviewed_person||row.person_interviewed||row.interviewee||'').trim()
-       const topic=String(row.topic||row.interview_topic||row.consultation_type||row.interview_type||'').trim()
-       add(`مقابلة مع ${person} (${topic})`,row,source.dates)
+       if(person==='طالب')add('مقابلة طالب',row,source.dates)
       }else add(source.label,row,source.dates)
      })
     }catch(e){console.warn(`تعذر قراءة ${source.table}`,e)}
    }))
-   try{
-    const records=await listOfficialFormRecords(MEETING_FORMS.map(x=>x.formId),year.id)
-    MEETING_FORMS.forEach(source=>{
-     const record=records.find(r=>r.form_id===source.formId)
-     ;(record?.form_data?.rows||[]).forEach(row=>add(source.label,row,['التاريخ','meeting_date','date','created_at']))
-    })
-   }catch(e){console.warn('تعذر قراءة نماذج الاجتماعات',e)}
    // احتساب الأنشطة الرسمية المستقلة حسب تاريخ التنفيذ
    try {
     const activityForms = [
@@ -198,6 +173,33 @@ export default function SemesterReportCounts({academic,profile}){
     console.warn('تعذر قراءة الأنشطة الرسمية المستقلة',error)
    }
 
+   // احتساب جميع بنود الجدول الأسبوعي دون استثناء الحالات
+   try{
+    const {data:weeklyPrograms,error:weeklyError}=await client
+     .from('weekly_programs')
+     .select('id,counselor_id,school_id,school_year_id,semester_id,weekly_program_items(activity_type,day_date)')
+     .eq('counselor_id',profile.id)
+     .eq('school_id',profile.school_id)
+     .eq('school_year_id',year.id)
+     .eq('semester_id',selected.id)
+    if(weeklyError)throw weeklyError
+
+    ;(weeklyPrograms||[]).forEach(program=>{
+     ;(program.weekly_program_items||[]).forEach(item=>{
+      const label=String(item.activity_type||'').trim()
+      if(!WEEKLY_ACTIVITY_TYPES.includes(label))return
+      add(label,{
+       day_date:item.day_date,
+       counselor_id:program.counselor_id,
+       school_id:program.school_id,
+       school_year_id:program.school_year_id,
+       semester_id:program.semester_id
+      },['day_date'])
+     })
+    })
+   }catch(error){
+    console.warn('تعذر قراءة أنشطة الجدول الأسبوعي',error)
+   }
    setCounts(next)
    const {data,error}=await client.from('semester_reports').select('id').eq('counselor_id',(await currentUser()).id).eq('school_year_id',year.id).eq('semester_id',selected.id).maybeSingle()
    if(error)throw error

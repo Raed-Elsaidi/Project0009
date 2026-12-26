@@ -215,6 +215,57 @@ export default function SemesterReportCounts({academic,profile}){
     console.warn('تعذر قراءة الأنشطة الرسمية المستقلة',error)
    }
 
+   // احتساب الاجتماعات الرسمية
+   try {
+    const meetingForms = [
+     {formId:'meeting-principal',label:'اجتماع مدير/ة'},
+     {formId:'meeting-teacher',label:'اجتماع معلم/ة'},
+     {formId:'meeting-parents',label:'اجتماع أولياء أمور'}
+    ]
+    const meetingRecords = await listOfficialFormRecords(
+     meetingForms.map(x=>x.formId),
+     year.id,
+     selected.id,
+     profile.school_id
+    )
+
+    ;(meetingRecords||[])
+     .filter(record=>String(record.counselor_id)===String(profile.id))
+     .forEach(record=>{
+      const source=meetingForms.find(x=>x.formId===record.form_id)
+      if(!source)return
+
+      const formData=record.form_data||{}
+      let rows=Array.isArray(formData.rows)?formData.rows:[]
+
+      if(!rows.length){
+       const values=formData.values||{}
+       const extracted=[]
+       Object.entries(values).forEach(([key,value])=>{
+        if(/^\d{4}-\d{1,2}-\d{1,2}$/.test(key) ||
+           /^\d{1,2}[/-]\d{1,2}[/-]\d{4}$/.test(key)){
+         if(String(value).includes('التاريخ'))extracted.push({date:key})
+        }else if(String(key).includes('التاريخ') && typeof value==='string'){
+         extracted.push({date:value})
+        }
+       })
+       rows=extracted
+      }
+
+      rows.forEach(row=>{
+       add(source.label,{
+        ...row,
+        counselor_id:record.counselor_id,
+        school_id:record.school_id,
+        school_year_id:record.school_year_id,
+        semester_id:record.semester_id
+       },['date','التاريخ'])
+      })
+     })
+   }catch(error){
+    console.warn('تعذر احتساب الاجتماعات الرسمية',error)
+   }
+
    // احتساب لقاءات التوجيه المهني من النموذج الرسمي
 try {
   const careerRecords = await listOfficialFormRecords(

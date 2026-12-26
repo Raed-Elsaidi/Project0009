@@ -117,7 +117,15 @@ export default function SemesterReportCounts({academic,profile}){
      ;(data||[]).forEach(row=>{
       if(source.table==='interviews'){
        const person=String(row.person||row.person_type||row.interviewed_person||row.person_interviewed||row.interviewee||'').trim()
-       if(person==='طالب')add('مقابلة طالب',row,source.dates)
+       const categories={
+        'تغريد قدومي':'مقابلة مدير/ة',
+        'ولي الأمر':'مقابلة أولياء أمور',
+        'مؤسسات أخرى':'مقابلة مؤسسات',
+        'تدريب خريجي الجامعات':'مقابلة تدريب خريجي جامعات',
+        'طالب':'مقابلة طالب'
+       }
+       const label=person?categories[person]: 'مقابلة طالب'
+       if(label)add(label,row,source.dates)
       }else add(source.label,row,source.dates)
      })
     }catch(e){console.warn(`تعذر قراءة ${source.table}`,e)}

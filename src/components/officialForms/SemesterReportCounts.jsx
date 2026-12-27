@@ -296,7 +296,37 @@ try {
   console.warn('تعذر احتساب لقاءات التوجيه المهني', error)
 }
 
-// احتساب جميع بنود الجدول الأسبوعي دون استثناء الحالات
+// احتساب الحالات الصحية من السجلات الرسمية، صف مستقل لكل حالة
+   try {
+    const healthRecords = await listOfficialFormRecords(
+     ['health-cases'],
+     year.id,
+     selected.id,
+     profile.school_id
+    );
+
+    (healthRecords || [])
+     .filter(record => String(record.counselor_id) === String(profile.id))
+     .forEach(record => {
+      const healthRows = Array.isArray(record.form_data?.rows)
+       ? record.form_data.rows
+       : [];
+
+      healthRows.forEach(row => {
+       add('حالة صحية', {
+        ...row,
+        counselor_id: record.counselor_id,
+        school_id: record.school_id,
+        school_year_id: record.school_year_id,
+        semester_id: record.semester_id
+       }, ['التاريخ']);
+      });
+     });
+   } catch (error) {
+    console.warn('تعذر احتساب الحالات الصحية الرسمية', error);
+   }
+
+   // احتساب جميع بنود الجدول الأسبوعي دون استثناء الحالات
    try{
     const {data:weeklyPrograms,error:weeklyError}=await client
      .from('weekly_programs')
@@ -324,7 +354,7 @@ try {
        return
       }
 
-      if(!WEEKLY_ACTIVITY_TYPES.includes(activityType))return
+      if(activityType==='حالة صحية'||!WEEKLY_ACTIVITY_TYPES.includes(activityType))return
       add(activityType,{
        day_date:item.day_date,
        counselor_id:program.counselor_id,

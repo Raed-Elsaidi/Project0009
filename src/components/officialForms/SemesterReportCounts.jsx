@@ -215,6 +215,23 @@ export default function SemesterReportCounts({academic,profile}){
     console.warn('تعذر قراءة الأنشطة الرسمية المستقلة',error)
    }
 
+   // احتساب أنشطة التفريغ من نموذج الفعاليات
+   try {
+    const {data: schoolEvents, error: eventsError} = await client
+     .from('school_events')
+     .select('event_date,counselor_id,school_id,school_year_id,semester_id')
+     .eq('counselor_id', profile.id)
+     .eq('school_id', profile.school_id)
+     .eq('school_year_id', year.id)
+     .eq('semester_id', selected.id)
+    if(eventsError)throw eventsError
+    ;(schoolEvents || []).forEach(event => {
+     add('أنشطة تفريغ', event, ['event_date'])
+    })
+   } catch(error) {
+    console.warn('تعذر احتساب أنشطة التفريغ من سجل الفعاليات', error)
+   }
+
    // احتساب الاجتماعات الرسمية
    try {
     const meetingForms = [

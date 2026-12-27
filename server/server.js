@@ -724,6 +724,161 @@ app.post('/api/official-forms', async (req, res) => {
   }
 });
 
+
+// Hot cases: independent storage and access control
+app.get('/api/hot-cases', async (req, res) => {
+  if (!requireReady(res)) return;
+  try {
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
+
+    let counselorIds = [];
+    const schoolId = String(req.query.school_id || '').trim();
+
+    if (profile.role === 'COUNSELOR') {
+      counselorIds = [profile.id];
+    } else if (['PROGRAMMER', 'MINISTRY'].includes(profile.role)) {
+      if (schoolId) {
+        const { data, error } = await db.from('profiles')
+          .select('id').eq('school_id', schoolId).eq('role', 'COUNSELOR');
+        if (error) throw error;
+        counselorIds = (data || []).map(x => x.id);
+      }
+    } else if (['SCHOOL_PRINCIPAL', 'PRINCIPAL'].includes(profile.role)) {
+      const targetSchool = schoolId || profile.school_id;
+      if (!targetSchool || !await canAccessSchoolRecords(profile, targetSchool)) {
+        return res.status(403).json({ error: 'لا تملك صلاحية عرض حالات هذه المدرسة.' });
+      }
+      let q = db.from('profiles').select('id')
+        .eq('role', 'COUNSELOR').eq('school_id', targetSchool)
+        .eq('is_active', true);
+      if (profile.role === 'PRINCIPAL') q = q.eq('supervisor_id', profile.id);
+      const { data, error } = await q;
+      if (error) throw error;
+      counselorIds = (data || []).map(x => x.id);
+    } else if (profile.role === 'DIRECTORATE') {
+      if (!profile.directorate_id) {
+        return res.status(403).json({ error: 'الحساب غير مرتبط بمديرية.' });
+      }
+      const { data: schools, error: schoolError } = await db.from('schools')
+        .select('id').eq('directorate_id', profile.directorate_id);
+      if (schoolError) throw schoolError;
+      let schoolIds = (schools || []).map(x => x.id);
+      if (schoolId) schoolIds = schoolIds.filter(id => String(id) === schoolId);
+      if (!schoolIds.length) return res.json({ records: [] });
+      const { data, error } = await db.from('profiles').select('id')
+        .eq('role', 'COUNSELOR').eq('is_active', true).in('school_id', schoolIds);
+      if (error) throw error;
+      counselorIds = (data || []).map(x => x.id);
+    } else {
+      return res.status(403).json({ error: 'غير مصرح بعرض الحالات الساخنة.' });
+    }
+
+    let query = db.from('hot_cases').select('*')
+      .order('referral_date', { ascending: false });
+    if (!['PROGRAMMER', 'MINISTRY'].includes(profile.role) || schoolId) {
+      if (!counselorIds.length) return res.json({ records: [] });
+      query = query.in('counselor_id', counselorIds);
+    }
+    if (req.query.school_year_id) query = query.eq('school_year_id', String(req.query.school_year_id));
+    if (req.query.semester_id) query = query.eq('semester_id', String(req.query.semester_id));
+
+    const { data: cases, error } = await query;
+    if (error) throw error;
+
+    const studentIds = [...new Set((cases || []).map(x => x.student_id).filter(Boolean))];
+    const categoryIds = [...new Set((cases || []).map(x => x.category_id).filter(Boolean))];
+
+    const [studentsResult, categoriesResult] = await Promise.all([
+      studentIds.length ? db.from('students')
+        .select('id,full_name,student_code,grade_id,section_id').in('id', studentIds)
+        : Promise.resolve({ data: [], error: null }),
+      categoryIds.length ? db.from('hot_case_categories')
+        .select('id,name').in('id', categoryIds)
+        : Promise.resolve({ data: [], error: null })
+    ]);
+    if (studentsResult.error) throw studentsResult.error;
+    if (categoriesResult.error) throw categoriesResult.error;
+
+    const studentMap = new Map((studentsResult.data || []).map(x => [String(x.id), x]));
+    const categoryMap = new Map((categoriesResult.data || []).map(x => [String(x.id), x]));
+    const records = (cases || []).map(row => ({
+      ...row,
+      student: studentMap.get(String(row.student_id)) || null,
+      category: categoryMap.get(String(row.category_id)) || null
+    }));
+    return res.json({ records });
+  } catch (error) {
+    console.error('Hot cases read failed:', error);
+    return res.status(500).json({ error: 'تعذر تحميل الحالات الساخنة.' });
+  }
+});
+
+app.post('/api/hot-cases', async (req, res) => {
+  if (!requireReady(res)) return;
+  try {
+    const profile = await profileForToken(req);
+    if (!profile) return res.status(401).json({ error: 'انتهت الجلسة.' });
+    if (profile.role !== 'COUNSELOR' || !profile.school_id) {
+      return res.status(403).json({ error: 'إنشاء الحالات وتعديلها متاحان للمرشد فقط.' });
+    }
+
+    const values = req.body?.values;
+    const schoolYearId = String(req.body?.school_year_id || '').trim();
+    const semesterId = String(req.body?.semester_id || '').trim();
+    const studentId = String(values?.student_id || '').trim();
+    if (!values || !schoolYearId || !semesterId || !studentId ||
+        !String(values['المشكلة'] || '').trim() ||
+        !String(values['تاريخ'] || '').trim()) {
+      return res.status(400).json({ error: 'أكمل الطالب والسنة والفصل والتاريخ ووصف المشكلة.' });
+    }
+
+    const { data: student, error: studentError } = await db.from('students')
+      .select('id,school_id').eq('id', studentId).maybeSingle();
+    if (studentError) throw studentError;
+    if (!student || String(student.school_id) !== String(profile.school_id)) {
+      return res.status(403).json({ error: 'الطالب غير تابع لمدرستك.' });
+    }
+
+    const payload = {
+      student_id: studentId,
+      counselor_id: profile.id,
+      school_year_id: schoolYearId,
+      semester_id: semesterId,
+      referral_date: values['تاريخ'],
+      problem: String(values['المشكلة'] || ''),
+      referral_source: String(values['جهة تحويل الحالة'] || ''),
+      procedures: String(values['الإجراءات/المتابعة'] || ''),
+      notes: String(values['ملاحظات'] || ''),
+      legacy_category: String(values['تصنيف الحالة'] || '') || null,
+      category_id: null,
+      updated_at: new Date().toISOString()
+    };
+
+    const recordId = String(req.body?.record_id || '').trim();
+    let result;
+    if (recordId) {
+      const { data: existing, error: existingError } = await db.from('hot_cases')
+        .select('id,counselor_id').eq('id', recordId).maybeSingle();
+      if (existingError) throw existingError;
+      if (!existing || String(existing.counselor_id) !== String(profile.id)) {
+        return res.status(404).json({ error: 'السجل غير موجود أو لا تملك صلاحية تعديله.' });
+      }
+      result = await db.from('hot_cases').update(payload)
+        .eq('id', recordId).eq('counselor_id', profile.id).select('*').maybeSingle();
+    } else {
+      result = await db.from('hot_cases').insert(payload).select('*').single();
+    }
+
+    if (result.error) throw result.error;
+    if (!result.data) return res.status(404).json({ error: 'تعذر حفظ سجل الحالة.' });
+    return res.json({ record: result.data });
+  } catch (error) {
+    console.error('Hot cases save failed:', error);
+    return res.status(500).json({ error: 'تعذر حفظ الحالة الساخنة.' });
+  }
+});
+
 app.delete('/api/official-forms', async (req, res) => {
   if (!requireReady(res)) return;
   try {

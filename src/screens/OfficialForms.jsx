@@ -9,7 +9,7 @@ import{Maximize2,Printer,Save,X,Plus,History,Eye,Trash2,Edit}from'lucide-react'
 
 import{currentProfile,listActiveAcademicData,requireSemesterReportClient,listSchoolsByDirectorate,listStudents,listConsultationStudents,listParliamentStudents,getSchoolManagerName,listDirectorateInterviewRecords}from'../services/data'
 
-import{listOfficialFormRecords,saveOfficialFormRecord,deleteOfficialFormRecord,listSchoolTeachers}from'../services/officialFormsApi'
+import{listOfficialFormRecords,saveOfficialFormRecord,deleteOfficialFormRecord,listSchoolTeachers,listHotCases,saveHotCase}from'../services/officialFormsApi'
 
 import MeetingFollowupEntry,{createMeetingRow}from'../components/officialForms/MeetingFollowupEntry'
 
@@ -399,7 +399,31 @@ useEffect(()=>{
 
 useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-members','parliament-team-training','hot-case-notice'].includes(id)||!profile?.school_id){setStudents([]);return}try{const rows=id==='parliament-members'?await listParliamentStudents(profile.school_id):['consultations-monitor','hot-case-notice'].includes(id)?await listConsultationStudents(profile.school_id):await listStudents(profile.school_id);if(alive)setStudents(rows||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل قائمة الطلاب.'))}})();return()=>{alive=false}},[id,profile?.school_id])
 
- useEffect(()=>{let alive=true;(async()=>{if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training','hot-cases-monitor','group-session-summary'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}try{const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id);if(alive)setMeetingRecords(records||[])}catch(e){if(alive)setError(getArabicError(e, 'تعذر تحميل السجلات المحفوظة.'))}})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
+ useEffect(()=>{let alive=true;(async()=>{
+ if(!['case-study','consultations-monitor','health-cases','dropout-followup','parliament-team-training','hot-cases-monitor','group-session-summary'].includes(id)||!profile?.school_id){if(alive)setMeetingRecords([]);return}
+ try{
+  if(id==='hot-cases-monitor'){
+   const rows=await listHotCases(form.school_year_id||'',form.semester_id||'',profile.school_id)
+   const records=rows.map(r=>({ ...r,form_data:{school_year_id:r.school_year_id,semester_id:r.semester_id,values:{
+    'student_id':r.student_id||'',
+    'اسم الطالب':r.student?.full_name||'',
+    'رمز الطالب':r.student?.student_code||'',
+    'الصف':r.student?.grades?.name||'',
+    'الشعبة':r.student?.sections?.name||'',
+    'تاريخ':r.referral_date||'',
+    'المشكلة':r.problem||'',
+    'تصنيف الحالة':r.legacy_category||r.category?.name||'',
+    'جهة تحويل الحالة':r.referral_source||'',
+    'الإجراءات/المتابعة':r.procedures||'',
+    'ملاحظات':r.notes||''
+   }}}))
+   if(alive)setMeetingRecords(records)
+  }else{
+   const records=await listOfficialFormRecords([id],form.school_year_id||'',form.semester_id||'',profile.school_id)
+   if(alive)setMeetingRecords(records||[])
+  }
+ }catch(e){if(alive)setError(getArabicError(e,'تعذر تحميل السجلات المحفوظة.'))}
+})();return()=>{alive=false}},[id,profile?.school_id,form.school_year_id,form.semester_id])
 
  useEffect(()=>{
 
@@ -1407,7 +1431,36 @@ const createNewPrincipalMeeting=()=>{
 
    try{
 
-    const saved=await saveOfficialFormRecord({formId:id,profile,form:formToSave,recordId:id==='hot-case-notice'?null:id==='annual-plan'?annualPlanRecordId:currentRecordId})
+    if(id==='hot-cases-monitor'){
+   const wasUpdate=Boolean(currentRecordId)
+   const saved=await saveHotCase({form:formToSave,recordId:currentRecordId||null})
+   if(!saved?.id)throw new Error('لم يصل تأكيد حفظ الحالة الساخنة من قاعدة البيانات.')
+   const rows=await listHotCases(formToSave.school_year_id||'',formToSave.semester_id||'',profile?.school_id||'')
+   if(!(rows||[]).some(record=>record.id===saved.id))throw new Error('تم إرسال الحفظ، لكن لم تظهر الحالة عند التحقق من جدول الحالات الساخنة.')
+   const records=rows.map(r=>({...r,form_data:{school_year_id:r.school_year_id,semester_id:r.semester_id,values:{
+    student_id:r.student_id||'',
+    'اسم الطالب':r.student?.full_name||'',
+    'رمز الطالب':r.student?.student_code||'',
+    'الصف':r.student?.grades?.name||'',
+    'الشعبة':r.student?.sections?.name||'',
+    'تاريخ':r.referral_date||'',
+    'المشكلة':r.problem||'',
+    'تصنيف الحالة':r.legacy_category||r.category?.name||'',
+    'جهة تحويل الحالة':r.referral_source||'',
+    'الإجراءات/المتابعة':r.procedures||'',
+    'ملاحظات':r.notes||''
+   }}}))
+   setMeetingRecords(records)
+   localStorage.removeItem(`official-form-${id}-draft`)
+   localStorage.removeItem(`official-form-${id}`)
+   setForm({...initial,school_year_id:formToSave.school_year_id,semester_id:formToSave.semester_id})
+   setCurrentRecordId(null)
+   setViewingHistorical(false)
+   setShowPreview(false)
+   setNotice(wasUpdate?'تم تحديث الحالة الساخنة بنجاح.':'تم حفظ الحالة الساخنة بنجاح.')
+   return
+  }
+  const saved=await saveOfficialFormRecord({formId:id,profile,form:formToSave,recordId:id==='hot-case-notice'?null:id==='annual-plan'?annualPlanRecordId:currentRecordId})
 
     if(!saved?.id){
 

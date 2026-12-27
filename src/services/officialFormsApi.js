@@ -49,6 +49,26 @@ export async function saveOfficialFormRecord({ formId, profile, form, recordId =
   return result.record
 }
 
+export async function listHotCases(schoolYearId = '', semesterId = '', schoolId = '') {
+  const params = new URLSearchParams();
+  if (schoolYearId) params.set('school_year_id', schoolYearId);
+  if (semesterId) params.set('semester_id', semesterId);
+  if (schoolId) params.set('school_id', schoolId);
+  const result = await request(`/api/hot-cases?${params.toString()}`);
+  return result.records || [];
+}
+
+export async function saveHotCase({ form, recordId = null }) {
+  const result = await request('/api/hot-cases', {
+    method: 'POST',
+    body: JSON.stringify({
+      record_id: recordId,
+      ...form
+    })
+  });
+  return result.record;
+}
+
 export async function deleteOfficialFormRecord(recordId) {
   return request('/api/official-forms', {
     method: 'DELETE',

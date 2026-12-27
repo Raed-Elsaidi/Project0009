@@ -4,7 +4,7 @@ import {useNavigate} from 'react-router-dom'
 import {Page,Card,Button,ErrorNotice} from '../components/UI'
 import {Plus,ClipboardList,BellRing,School,Building2,Eye,Save,FilePlus2} from 'lucide-react'
 import {currentProfile,listActiveAcademicData,listConsultationStudents} from '../services/data'
-import {listOfficialFormRecords,saveOfficialFormRecord} from '../services/officialFormsApi'
+import {listHotCases,saveHotCase} from '../services/officialFormsApi'
 
 const HOT_CASE_FORMS=[
  {id:'hot-cases-monitor',title:'نموذج رصد الحالات الساخنة',description:'سجل الحالات الساخنة وتصنيفها والإجراءات المتخذة.',icon:ClipboardList},
@@ -28,6 +28,19 @@ const semesterForDate=(date,semesters,yearId)=>{
  return semesters.find(x=>String(x.type||'').toUpperCase()===type&&String(x.school_year_id)===String(yearId))?.id||''
 }
 const recordValues=record=>record?.form_data?.values||EMPTY_VALUES
+const adaptHotCaseRecord=(record,students=[])=>{
+ const student=record.student||students.find(x=>String(x.id)===String(record.student_id))||{}
+ return {...record,form_data:{
+  school_year_id:record.school_year_id,semester_id:record.semester_id,
+  values:{...EMPTY_VALUES,student_id:record.student_id||'',
+   'اسم الطالب':student.full_name||'','رمز الطالب':student.student_code||'',
+   'الصف':student.grades?.name||'','الشعبة':student.sections?.name||'',
+   'تاريخ':record.referral_date||'','المشكلة':record.problem||'',
+   'تصنيف الحالة':record.legacy_category||record.category?.name||'',
+   'جهة تحويل الحالة':record.referral_source||'',
+   'الإجراءات/المتابعة':record.procedures||'','ملاحظات':record.notes||''}
+ }}
+}
 
 export default function HotCases(){
  const navigate=useNavigate()
@@ -48,13 +61,9 @@ export default function HotCases(){
    const studentRows=await listConsultationStudents(p?.school_id||null)
    setProfile(p);setAcademic(a||{years:[],semesters:[]});setStudents(studentRows||[])
    const year=(a?.years||[]).find(y=>y.is_active)||(a?.years||[])[0]
-   const list=await listOfficialFormRecords(
-    ['hot-case-record'],
-    year?.id||'',
-    '',
-    p?.school_id||''
-   )
-   setRecords(list)
+   const rawList=await listHotCases(year?.id||'','',p?.school_id||'')
+const list=rawList.map(record=>adaptHotCaseRecord(record,studentRows))
+setRecords(list)
    const wanted=preferredId||selectedId
    const current=list.find(r=>String(r.id)===String(wanted))||null
    setSelectedId(current?.id||'')
@@ -110,7 +119,7 @@ export default function HotCases(){
    if(!selectedYearId&&!selectedYear?.id){setError('اختر السنة الدراسية أولاً.');return}
    if(!selectedSemesterId){setError('اختر الفصل الدراسي أولاً.');return}
    const form={school_year_id:selectedYearId||selectedYear?.id||'',semester_id:selectedSemesterId,values:{...values}}
-   const saved=await saveOfficialFormRecord({formId:'hot-case-record',profile,form,recordId:selectedId||null})
+   const saved=await saveHotCase({form,recordId:selectedId||null})
    await load(saved?.id||'')
    setSelectedId('')
    setValues({...EMPTY_VALUES,'تاريخ':dateToday()})

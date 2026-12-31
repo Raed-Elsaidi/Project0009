@@ -496,7 +496,7 @@ setRecordId(data?.id||null)
     <th className={`semester-report-activity ${row.isSub?"semester-report-subrow":""}`}>
       <span className={row.isSub ? "" : "semester-report-main-label"}>
         {!row.isSub && <span className="semester-report-main-icon" aria-hidden="true">{ACTIVITY_ICONS[label] || '📌'}</span>}
-        {label}{label==="إرشاد جماعي"&&!row.isSub?" - الإجمالي":""}
+        {label}
       </span>
     </th>
     {months.map(m=><td key={m}>
@@ -522,7 +522,7 @@ setRecordId(data?.id||null)
     <th className={row.isSub?"semester-report-subrow":""}>
       <span className={row.isSub ? "" : "semester-report-main-label"}>
         {!row.isSub && <span className="semester-report-main-icon" aria-hidden="true">{ACTIVITY_ICONS[label] || '📌'}</span>}
-        {label}{label==="إرشاد جماعي"&&!row.isSub?" - الإجمالي":""}
+        {label}
       </span>
     </th>
     {previewMonths.map(m=><td key={m}>{row.isSub ? 0 : (counts[m]?.[label]??0)}</td>)}

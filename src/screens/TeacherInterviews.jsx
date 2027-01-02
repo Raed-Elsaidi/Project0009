@@ -3,7 +3,7 @@ import LessonTimeSelect from '../components/LessonTimeSelect'
 import{listSchoolTeachers}from'../services/officialFormsApi'
 import React,{useEffect,useMemo,useState}from'react'
 import{Page,Card,Input,Textarea,Button,ErrorNotice,Select}from'../components/UI'
-import{currentProfile,listActiveAcademicData,listTeacherMeetings,createTeacherMeeting,getTeacherMeeting,updateTeacherMeeting,createWeeklyItem,updateWeeklyItem}from'../services/data'
+import{currentProfile,listActiveAcademicData,listTeacherInterviewRecords,getInterviewRecord,updateInterviewRecord,createInterviewRecord,createWeeklyItem,updateWeeklyItem}from'../services/data'
 import OfficialDocumentHeader from'../components/officialForms/OfficialDocumentHeader'
 import{Plus,History,Eye,Printer,Save,X}from'lucide-react'
 import{useNavigate,useSearchParams}from'react-router-dom'
@@ -51,7 +51,7 @@ export default function TeacherInterviews(){
 
  const refresh=async()=>{
   console.log('[SCREEN DEBUG] refresh started')
-  const rows=await listTeacherMeetings()
+  const rows=await listTeacherInterviewRecords()
   console.log('[SCREEN DEBUG] meetings loaded:', rows?.length, rows)
   setRecords(rows)
   return rows
@@ -95,8 +95,8 @@ export default function TeacherInterviews(){
     }
 
     if(recordId){
-     const r=await getTeacherMeeting(recordId)
-     next={...next,...r}
+     const r=await getInterviewRecord(recordId)
+     next={...next,teacher_name:r.person||'',interview_date:r.interview_date||'',interview_time:r.interview_time||'',topic:r.topic||'',notes:r.notes||'',result:r.result||'',school_year_id:r.school_year_id||next.school_year_id,semester_id:r.semester_id||next.semester_id}
      setActiveId(r.id)
      setHistorical(true)
     }else{
@@ -135,7 +135,7 @@ export default function TeacherInterviews(){
  const semesterName=semesterLabel(academic.semesters?.find(x=>String(x.id)===String(form.semester_id)))||'................'
 
  const sorted=useMemo(
-  ()=>[...records].sort((a,b)=>String(b.meeting_date||'').localeCompare(String(a.meeting_date||''))),
+  ()=>[...records].sort((a,b)=>String(b.interview_date||'').localeCompare(String(a.interview_date||''))),
   [records]
  )
 
@@ -165,19 +165,23 @@ export default function TeacherInterviews(){
   setError('')
   try{
    const payload={
-    teacher_name:teacherName,
-    meeting_date:form.interview_date,
-    interview_time:form.interview_time,
-    meeting_topic:form.topic.trim(),
-    meeting_content:form.notes||'',
-    recommendations:form.result||'',
-    school_year_id:form.school_year_id,
-    semester_id:form.semester_id
-   }
+        person:teacherName,
+        student_id:null,
+        grade_id:null,
+        section_id:null,
+        interview_date:form.interview_date,
+        interview_time:form.interview_time,
+        consultation_type:'مقابلة معلم/ة',
+        topic:form.topic.trim(),
+        notes:form.notes||'',
+        result:form.result||'',
+        school_year_id:form.school_year_id,
+        semester_id:form.semester_id
+      }
 
    const saved=activeId
-    ?await updateTeacherMeeting(activeId,payload)
-    :await createTeacherMeeting(payload)
+    ?await updateInterviewRecord(activeId,payload)
+    :await createInterviewRecord(payload)
 
    setActiveId(saved.id)
 
@@ -222,12 +226,12 @@ export default function TeacherInterviews(){
 
  const openRecord=r=>{
   setForm({
-   teacher_name:r.teacher_name||'',
-   interview_date:r.meeting_date||'',
+   teacher_name:r.person||'',
+   interview_date:r.interview_date||'',
    interview_time:r.interview_time||'',
-   topic:r.meeting_topic||'',
-   notes:r.meeting_content||'',
-   result:r.recommendations||'',
+   topic:r.topic||'',
+   notes:r.notes||'',
+   result:r.result||'',
    school_year_id:r.school_year_id||'',
    semester_id:r.semester_id||''
   })
@@ -291,8 +295,8 @@ export default function TeacherInterviews(){
      <div style={{padding:18,overflowY:'auto',direction:'rtl'}}>
       {sorted.length?sorted.map((r,i)=><div key={r.id} style={{display:'flex',gap:12,justifyContent:'space-between',alignItems:'center',padding:14,border:'1px solid #e5d8c5',borderRadius:12,marginBottom:10}}>
        <div>
-        <strong>{r.teacher_name||'معلم غير محدد'} — {r.meeting_topic||'مقابلة بدون موضوع'}</strong>
-        <div style={{fontSize:12,color:'#786f65',marginTop:5}}>رقم {sorted.length-i} · {dateLabel(r.meeting_date)}</div>
+        <strong>{r.person||'معلم غير محدد'} — {r.topic||'مقابلة بدون موضوع'}</strong>
+        <div style={{fontSize:12,color:'#786f65',marginTop:5}}>رقم {sorted.length-i} · {dateLabel(r.interview_date)}</div>
        </div>
        <Button onClick={()=>openRecord(r)} style={{whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:7,minWidth:76}}><Eye size={15}/> <span style={{whiteSpace:"nowrap"}}>عرض</span></Button>
       </div>):<div style={{textAlign:'center',padding:30}}>لا توجد مقابلات محفوظة حتى الآن.</div>}

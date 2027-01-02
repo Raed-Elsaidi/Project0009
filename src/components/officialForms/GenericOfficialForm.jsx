@@ -29,7 +29,7 @@ export const FORM_CONFIGS={
  'seminars-workshops':{activityForm:true,fields:['اليوم','التاريخ','الموضوع','نوع النشاط','الفئة المستهدفة','القائم بالنشاط','الجهة التي يعمل بها','أهداف النشاط','التوصيات'],columns:[]},
  'wall-magazine':{activityForm:true,fields:['اليوم','التاريخ','موضوع المجلة','الفئة المستهدفة','المشاركون في الإعداد','الأهداف','الملاحظات'],columns:[]},
  'posters':{activityForm:true,activityPosters:true,fields:['التاريخ','موضوع الملصق','الفئة المستهدفة','مكان العرض','عدد المستفيدين','ملاحظات'],columns:['التاريخ','موضوع الملصق','الفئة المستهدفة','مكان العرض','عدد المستفيدين','ملاحظات']},
- 'group-session-summary':{groupSessionSummary:true,hideFieldsInPreview:true,fields:['المجموعة العلاجية رقم','المشكلة','عدد أفراد المجموعة','أهداف الجلسة','موضوع الجلسة','الإجراءات','النتائج','ملاحظات'],columns:['المجموعة العلاجية رقم','التاريخ','المشكلة','عدد أفراد المجموعة','أهداف الجلسة','موضوع الجلسة','الإجراءات','النتائج','ملاحظات']},
+ 'group-session-summary':{groupSessionSummary:true,hideFieldsInPreview:true,hideFieldsInEntry:true,fields:['تصنيف الإرشاد','المجموعة العلاجية رقم','المشكلة','عدد أفراد المجموعة','أهداف الجلسة','موضوع الجلسة','الإجراءات','النتائج','ملاحظات'],columns:['المجموعة العلاجية رقم','التاريخ','تصنيف الإرشاد','المشكلة','عدد أفراد المجموعة','أهداف الجلسة','موضوع الجلسة','الإجراءات','النتائج','ملاحظات']},
  'group-session-details':{fields:['رقم المجموعة','المشكلة','عدد أفراد المجموعة','عدد الجلسات','وصف المشكلة','خطة التدخل','المتابعة','ملاحظات'],columns:[]},
  'group-sessions-monitor':{fields:['الموضوع','مجموع عدد اللقاءات','الصفوف المستفيدة','عدد الطلبة','ملاحظات'],columns:['الموضوع','مجموع عدد اللقاءات','الصفوف المستفيدة','عدد الطلبة','ملاحظات']},
  'guidance-meetings-followup':{fields:['اسم المرشد/ة التربوي/ة'],columns:['اليوم/التاريخ','الصف','الشعبة','الحصة','الموضوع','الأهداف','الأنشطة','ملاحظات']},
@@ -153,7 +153,9 @@ export default function GenericOfficialForm({config,title,profile,academic,form,
  const [editingActivityRecordIndex,setEditingActivityRecordIndex]=React.useState(null)
  const [editingActivityRecordId,setEditingActivityRecordId]=useState(null)
  const [activityDeleteIndex,setActivityDeleteIndex]=React.useState(null)
- const isGroupSessionSummary=config===FORM_CONFIGS['group-session-summary']
+ const isGroupSessionSummary=formId==='group-session-summary'
+ const [groupSessionDirty,setGroupSessionDirty]=useState(false)
+ const handleFormChange=next=>{if(isGroupSessionSummary)setGroupSessionDirty(true);onChange(next)}
  const isMeetingForm=config?.meetingForm===true
  const isPrincipalMeeting=config?.principalMeeting===true
  const isTeacherMeeting=config?.teacherMeeting===true
@@ -339,7 +341,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
  const newRow=()=>config?.multipleConsultationStudents?{'التاريخ':todayLocal()}:config?.consultationsMonitor?{'التاريخ':todayLocal()}:config?.healthCases?{'التاريخ':todayLocal()}:isMeetingForm?{[dateColumn]:todayLocal()}:isParliamentMeeting?{'اليوم':dayNameForDate(todayLocal()),'التاريخ':todayLocal(),'الحضور':[]}:isParliamentAchievement?{'اليوم':dayNameForDate(todayLocal()),'التاريخ':todayLocal(),'النشاط (نوعه /اسمه)':'','الهدف منه':'','الموجز':''}:isActivityForm?{...(activityHasDay?{'اليوم':dayNameForDate(todayLocal())}:{}),'التاريخ':todayLocal()}:{}
  const rosterSections=sections.filter(x=>!rosterGrade||String(x.grade_id)===String(rosterGrade))
  const rosterMatches=students.filter(x=>(!rosterGrade||String(x.grade_id)===String(rosterGrade))&&(!rosterSection||String(x.section_id)===String(rosterSection)))
- const addRosterStudent=()=>{const student=students.find(x=>String(x.id)===String(rosterStudent));if(!student)return;if(rows.some(r=>String(r.student_id)===String(student.id))){setNotice('هذا الطالب مضاف بالفعل.');return}const gradeName=student.grades?.name||grades.find(g=>String(g.id)===String(student.grade_id))?.name||'';const sectionName=student.sections?.name||sections.find(x=>String(x.id)===String(student.section_id))?.name||'';onChange({...form,rows:[...rows,{student_id:student.id,name:student.full_name,grade_id:student.grade_id,section_id:student.section_id,grade:gradeName,section:sectionName,role:'',notes:''}]});setRosterStudent('')}
+ const addRosterStudent=()=>{const student=students.find(x=>String(x.id)===String(rosterStudent));if(!student)return;if(rows.some(r=>String(r.student_id)===String(student.id))){setNotice('هذا الطالب مضاف بالفعل.');return}const gradeName=student.grades?.name||grades.find(g=>String(g.id)===String(student.grade_id))?.name||'';const sectionName=student.sections?.name||sections.find(x=>String(x.id)===String(student.section_id))?.name||'';handleFormChange({...form,rows:[...rows,{student_id:student.id,name:student.full_name,grade_id:student.grade_id,section_id:student.section_id,grade:gradeName,section:sectionName,role:'',notes:''}]});setRosterStudent('')}
  const baseRows=isOfficialActivityRecordForm?activityRecords.map(record=>record.activity_data||{}):isStudentRoster?(form.rows||[]).filter(r=>r?.student_id||r?.name):form.rows?.length?form.rows:idAnnualPlan(config)?[]:[newRow()]
     const requiredAnnualLabels=['إرشاد جماعي','إرشاد فردي - دراسة حالة','التوجيه الجمعي','أنشطة تفريغ','استشارات طلابية']
     const normalizeAnnualLabel=value=>String(value||'').replace(/\s*\(\d+\)\s*$/,'').trim()
@@ -370,7 +372,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
             'المسؤول / جهة التنفيذ':profile?.full_name||'',
             'ملاحظات':''
         }))
-        if(missing.length)onChange({...form,rows:[...current,...missing]})
+        if(missing.length)handleFormChange({...form,rows:[...current,...missing]})
     },[config?.annualPlan,form.rows])
  React.useEffect(()=>{
   if(!isParliamentMeeting||!profile?.school_id){setParliamentMembers([]);return}
@@ -395,19 +397,19 @@ const [achievementUploading,setAchievementUploading]=useState(false)
   })()
   return()=>{alive=false}
  },[isParliamentMeeting,profile?.school_id])
- React.useEffect(()=>{if(!isParliamentMeeting)return;const current=form.rows||[];if(!current.length){onChange({...form,rows:[newRow()]});return}let changed=false;const normalized=current.map(r=>{const date=r['التاريخ']||'';const day=r['اليوم']||dayNameForDate(date);if(r['اليوم']!==day){changed=true;return {...r,'اليوم':day}}return r});if(changed)onChange({...form,rows:normalized})},[isParliamentMeeting,form.rows])
+ React.useEffect(()=>{if(!isParliamentMeeting)return;const current=form.rows||[];if(!current.length){handleFormChange({...form,rows:[newRow()]});return}let changed=false;const normalized=current.map(r=>{const date=r['التاريخ']||'';const day=r['اليوم']||dayNameForDate(date);if(r['اليوم']!==day){changed=true;return {...r,'اليوم':day}}return r});if(changed)handleFormChange({...form,rows:normalized})},[isParliamentMeeting,form.rows])
  React.useEffect(()=>{if(!notice)return;const timer=window.setTimeout(()=>setNotice(null),2000);return()=>window.clearTimeout(timer)},[notice])
  React.useEffect(()=>{
   if(!isMeetingForm)return
   const current=form.rows||[]
-  if(!current.length){onChange({...form,rows:[newRow()]});return}
-  if(!current[0]?.[dateColumn])onChange({...form,rows:current.map((row,i)=>i===0?{...row,[dateColumn]:todayLocal()}:row)})
+  if(!current.length){handleFormChange({...form,rows:[newRow()]});return}
+  if(!current[0]?.[dateColumn])handleFormChange({...form,rows:current.map((row,i)=>i===0?{...row,[dateColumn]:todayLocal()}:row)})
  },[isMeetingForm,form.rows])
  React.useEffect(()=>{
   if(!isActivityForm)return
   if(isOfficialActivityRecordForm){
     const values=form.values||{}
-    if(!values['التاريخ'])onChange({...form,values:{...newRow(),...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':values['اليوم']||dayNameForDate(todayLocal())}:{})}})
+    if(!values['التاريخ'])handleFormChange({...form,values:{...newRow(),...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':values['اليوم']||dayNameForDate(todayLocal())}:{})}})
     return
   }
   if(tableMode){
@@ -415,7 +417,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
     const values=form.values||{}
     const needsRows=!current.length||!current[0]?.['التاريخ']
     const needsValues=fields.length>0&&!values['التاريخ']
-    if(needsRows||needsValues)onChange({
+    if(needsRows||needsValues)handleFormChange({
       ...form,
       ...(needsRows?{rows:current.length?current.map((row,index)=>index===0?{...row,...newRow()}:row):[newRow()]}:{}),
       ...(needsValues?{values:{...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':dayNameForDate(todayLocal())}:{})}}:{})
@@ -423,20 +425,20 @@ const [achievementUploading,setAchievementUploading]=useState(false)
     return
   }
   const values=form.values||{}
-  if(!values['التاريخ'])onChange({...form,values:{...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':dayNameForDate(todayLocal())}:{})}})
+  if(!values['التاريخ'])handleFormChange({...form,values:{...values,'التاريخ':todayLocal(),...(activityHasDay?{'اليوم':dayNameForDate(todayLocal())}:{})}})
 },[isActivityForm,isOfficialActivityRecordForm,form.rows,form.values])
- const updateRow=(i,k,v)=>onChange({...form,rows:rows.map((r,idx)=>idx===i?{...r,[k]:v}:r)})
- const chooseStudent=(studentId)=>{const st=students.find(x=>String(x.id)===String(studentId));if(!st)return;const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';const section=st.sections?.name||sections.find(x=>String(x.id)===String(st.section_id))?.name||'';const values={...(form.values||{}),student_id:st.id,...(config.consultationsMonitor?{'الطالب/الشخص':st.full_name,'التاريخ':form.values?.['التاريخ']||todayLocal()}:{})};if((config.fields||[]).includes('اسم الطالب')){values['اسم الطالب']=st.full_name;values['الصف والشعبة']=[grade,section].filter(Boolean).join(' / ')}if((config.fields||[]).includes('الطالب')){values['الطالب']=st.full_name;values['الصف']=grade;values['الشعبة']=section}onChange({...form,values})}
- const updateParliamentDate=(i,value)=>onChange({...form,rows:rows.map((r,idx)=>idx===i?{...r,'التاريخ':value,'اليوم':dayNameForDate(value)}:r)})
+ const updateRow=(i,k,v)=>handleFormChange({...form,rows:rows.map((r,idx)=>idx===i?{...r,[k]:v}:r)})
+ const chooseStudent=(studentId)=>{const st=students.find(x=>String(x.id)===String(studentId));if(!st)return;const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';const section=st.sections?.name||sections.find(x=>String(x.id)===String(st.section_id))?.name||'';const values={...(form.values||{}),student_id:st.id,...(config.consultationsMonitor?{'الطالب/الشخص':st.full_name,'التاريخ':form.values?.['التاريخ']||todayLocal()}:{})};if((config.fields||[]).includes('اسم الطالب')){values['اسم الطالب']=st.full_name;values['الصف والشعبة']=[grade,section].filter(Boolean).join(' / ')}if((config.fields||[]).includes('الطالب')){values['الطالب']=st.full_name;values['الصف']=grade;values['الشعبة']=section}handleFormChange({...form,values})}
+ const updateParliamentDate=(i,value)=>handleFormChange({...form,rows:rows.map((r,idx)=>idx===i?{...r,'التاريخ':value,'اليوم':dayNameForDate(value)}:r)})
  const updateAttendance=(i,memberName,checked)=>{const current=Array.isArray(rows[i]?.['الحضور'])?rows[i]['الحضور']:String(rows[i]?.['الحضور']||'').split('،').map(x=>x.trim()).filter(Boolean);const next=checked?[...current,memberName]:current.filter(x=>x!==memberName);updateRow(i,'الحضور',next)}
  const add=()=>{
  if(config.consultationsMonitor&&!(form.values?.student_id||form.values?.['الطالب/الشخص']?.trim())){
   setNotice('يرجى اختيار الطالب أولاً.')
   return
  }
- onChange({...form,rows:[...rows,newRow()]})
+ handleFormChange({...form,rows:[...rows,newRow()]})
 }
- const del=i=>onChange({...form,rows:rows.length>1?rows.filter((_,idx)=>idx!==i):isStudentRoster?[]:[newRow()]})
+ const del=i=>handleFormChange({...form,rows:rows.length>1?rows.filter((_,idx)=>idx!==i):isStudentRoster?[]:[newRow()]})
  const saveActivityRecord=async()=>{
   const values={...(form.values||{})}
   const hasData=(config.fields||[]).some(field=>field!=='اليوم'&&field!=='التاريخ'&&String(values[field]??'').trim()!=='')
@@ -457,7 +459,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
     ?previous.map(item=>item.id===saved.id?saved:item)
     :[...previous,saved])
    setSelectedActivityId(saved.id)
-   onChange({...form,values:newRow()})
+   handleFormChange({...form,values:newRow()})
    setEditingActivityRecordIndex(null)
    setEditingActivityRecordId(null)
    setNotice(isEditing?'تم تعديل السجل بنجاح':'تمت إضافة السجل بنجاح')
@@ -471,7 +473,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
   setEditingActivityRecordIndex(i)
   setEditingActivityRecordId(record.id)
   setSelectedActivityId(record.id)
-  onChange({...form,values:{...(record.activity_data||{})}})
+  handleFormChange({...form,values:{...(record.activity_data||{})}})
  }
  const commitActivityRecordDelete=async i=>{
   const record=activityRecords[i]
@@ -480,7 +482,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
    await deleteOfficialActivityRecord(record.id)
    setActivityRecords(previous=>previous.filter(item=>item.id!==record.id))
    if(editingActivityRecordId===record.id){
-    onChange({...form,values:newRow()})
+    handleFormChange({...form,values:newRow()})
     setEditingActivityRecordIndex(null)
     setEditingActivityRecordId(null)
    }else if(editingActivityRecordIndex!==null&&editingActivityRecordIndex>i){
@@ -494,7 +496,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
  const deleteActivityRecord=i=>setActivityDeleteIndex(i)
  const updateAnnualOutputRows=(goalIndex,outputIndex,nextRows)=>{
   const key=annualOutputRowsKey(goalIndex,outputIndex)
-  onChange({...form,values:{...(form.values||{}),[key]:nextRows}})
+  handleFormChange({...form,values:{...(form.values||{}),[key]:nextRows}})
  }
  const beginEditGoal=i=>{
   const n=i+1, ord=['الأول','الثاني','الثالث']
@@ -504,7 +506,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
  const commitGoalEdit=()=>{
   const n=goalDialog.index+1, ord=['الأول','الثاني','الثالث'], values={...(form.values||{}),[`الهدف الخاص ${n}`]:goalDraft.goal}
   ord.forEach((o,j)=>values[`المخرج ${o} للهدف الخاص ${n}`]=goalDraft.outputs[j])
-  onChange({...form,values});setGoalDialog(null);setNotice('تم تعديل الهدف ومخرجاته بنجاح')
+  handleFormChange({...form,values});setGoalDialog(null);setNotice('تم تعديل الهدف ومخرجاته بنجاح')
  }
  const askDeleteGoal=i=>setGoalDialog({type:'delete',index:i})
  const commitGoalDelete=()=>{
@@ -517,15 +519,15 @@ const [achievementUploading,setAchievementUploading]=useState(false)
   delete values[`الهدف الخاص ${count}`];ord.forEach(o=>delete values[`المخرج ${o} للهدف الخاص ${count}`])
   for(let j=0;j<3;j++)delete values[annualOutputRowsKey(count-1,j)]
   values.annual_goal_count=Math.max(1,count-1)
-  onChange({...form,values});setGoalDialog(null);setNotice('تم حذف الهدف بنجاح')
+  handleFormChange({...form,values});setGoalDialog(null);setNotice('تم حذف الهدف بنجاح')
  }
- const saveWithNotice=async()=>{try{await onSave?.();setNotice('تم حفظ البيانات بنجاح')}catch(e){setNotice(e?.message||'تعذر حفظ البيانات')}}
- const uploadAchievementFiles=async event=>{const files=Array.from(event.target.files||[]);if(!files.length)return;setAchievementUploading(true);try{const uploaded=[];for(const file of files){uploaded.push(await uploadParliamentAchievementAttachment(file))}onChange({...form,attachments:[...(form.attachments||[]),...uploaded]});setNotice(`تم رفع ${uploaded.length} مرفق بنجاح`)}catch(e){setNotice(e?.message||'تعذر رفع المرفق')}finally{setAchievementUploading(false);event.target.value=''}}
- const removeAchievementFile=async attachment=>{try{await deleteParliamentAchievementAttachment(attachment.storage_path);onChange({...form,attachments:(form.attachments||[]).filter(a=>a.storage_path!==attachment.storage_path)});setNotice('تم حذف المرفق')}catch(e){setNotice(e?.message||'تعذر حذف المرفق')}}
+ const saveWithNotice=async()=>{try{if(isGroupSessionSummary)await onAddGroupSession?.();else await onSave?.();if(isGroupSessionSummary)setGroupSessionDirty(false);setNotice('تم حفظ البيانات بنجاح')}catch(e){setNotice(e?.message||'تعذر حفظ البيانات')}}
+ const uploadAchievementFiles=async event=>{const files=Array.from(event.target.files||[]);if(!files.length)return;setAchievementUploading(true);try{const uploaded=[];for(const file of files){uploaded.push(await uploadParliamentAchievementAttachment(file))}handleFormChange({...form,attachments:[...(form.attachments||[]),...uploaded]});setNotice(`تم رفع ${uploaded.length} مرفق بنجاح`)}catch(e){setNotice(e?.message||'تعذر رفع المرفق')}finally{setAchievementUploading(false);event.target.value=''}}
+ const removeAchievementFile=async attachment=>{try{await deleteParliamentAchievementAttachment(attachment.storage_path);handleFormChange({...form,attachments:(form.attachments||[]).filter(a=>a.storage_path!==attachment.storage_path)});setNotice('تم حذف المرفق')}catch(e){setNotice(e?.message||'تعذر حذف المرفق')}}
  const openAchievementFile=async attachment=>{try{await openParliamentAchievementAttachment(attachment.storage_path)}catch(e){setNotice(e?.message||'تعذر فتح المرفق')}}
  const fields=config.fields||[];const activityRecordColumns=isOfficialActivityRecordForm?fields:(config.columns||[]);const tableMode=(config.columns||[]).length>0||idAnnualPlan(config)||isOfficialActivityRecordForm
  return <div className="generic-form-entry">
-   <div className="official-workspace-head"><div><h2>{title}</h2><p>نموذج إدخال إلكتروني — البيانات تنعكس تلقائيًا على النموذج الرسمي.</p></div><div className="official-workspace-actions"><Button onClick={onShowPreview}><Eye size={16}/> عرض النموذج الرسمي</Button><Button variant="secondary" onClick={saveWithNotice}><Save size={16}/> حفظ</Button></div></div>
+   <div className="official-workspace-head"><div><h2>{title}</h2><p>نموذج إدخال إلكتروني — البيانات تنعكس تلقائيًا على النموذج الرسمي.</p></div><div className="official-workspace-actions" style={isGroupSessionSummary?{display:"none"}:undefined}><Button onClick={onShowPreview}><Eye size={16}/> عرض النموذج الرسمي</Button><Button variant="secondary" onClick={saveWithNotice}><Save size={16}/> حفظ</Button></div></div>
    <div className="official-entry-card">
     <div className="official-entry-section-title"><div><strong>البيانات التلقائية</strong><span>يتم جلبها من ملف المرشد وإعدادات النظام</span></div></div>
     <div className="official-auto-grid"><div className="official-auto-field"><span>السنة الدراسية</span><strong>{academic.yearName||'—'}</strong></div><div className="official-auto-field"><span>الفصل الدراسي</span><strong>{academic.semesterName||'—'}</strong></div><div className="official-auto-field"><span>اسم المرشد التربوي</span><strong>{profile?.full_name||'—'}</strong></div><div className="official-auto-field"><span>اسم المدير</span><strong>{profile?.manager_name||'—'}</strong></div><div className="official-auto-field wide"><span>المدرسة</span><strong>{profile?.schools?.name||'—'}</strong></div><div className="official-auto-field"><span>المديرية</span><strong>{profile?.directorates?.name||'—'}</strong></div></div>
@@ -544,7 +546,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
              const next=e.target.checked
               ? [...current.filter(x=>x.id!==t.id),{id:t.id,full_name:t.full_name}]
               : current.filter(x=>x.id!==t.id)
-             onChange({...form,values:{
+             handleFormChange({...form,values:{
               ...(form.values||{}),
               selected_teachers:next,
               ...(form.values?.attendance_count_manual===true?{}:{'عدد الحضور':String(next.length)})
@@ -555,33 +557,33 @@ const [achievementUploading,setAchievementUploading]=useState(false)
           })}
          </div>}
       </div>}
-      {isParentsMeeting&&<div className="field wide"><span>أولياء الأمور المشاركون (اكتب الأسماء يدويًا)</span><textarea rows={3} value={form.values?.['أولياء الأمور المشاركون']||''} onChange={e=>onChange({...form,values:{...(form.values||{}),['أولياء الأمور المشاركون']:e.target.value}})} placeholder="اكتب أسماء أولياء الأمور المشاركين"/></div>}
-      <div className="field"><span>عدد الحضور</span><input type="number" min="0" value={form.values?.['عدد الحضور']??''} onChange={e=>onChange({...form,values:{...(form.values||{}),['عدد الحضور']:e.target.value,attendance_count_manual:true}})}/></div>
-      <div className="field"><span>التاريخ</span><input type="date" value={form.values?.['التاريخ']||''} onChange={e=>onChange({...form,values:{...(form.values||{}),['التاريخ']:e.target.value,['اليوم']:dayNameForDate(e.target.value)}})}/></div>
+      {isParentsMeeting&&<div className="field wide"><span>أولياء الأمور المشاركون (اكتب الأسماء يدويًا)</span><textarea rows={3} value={form.values?.['أولياء الأمور المشاركون']||''} onChange={e=>handleFormChange({...form,values:{...(form.values||{}),['أولياء الأمور المشاركون']:e.target.value}})} placeholder="اكتب أسماء أولياء الأمور المشاركين"/></div>}
+      <div className="field"><span>عدد الحضور</span><input type="number" min="0" value={form.values?.['عدد الحضور']??''} onChange={e=>handleFormChange({...form,values:{...(form.values||{}),['عدد الحضور']:e.target.value,attendance_count_manual:true}})}/></div>
+      <div className="field"><span>التاريخ</span><input type="date" value={form.values?.['التاريخ']||''} onChange={e=>handleFormChange({...form,values:{...(form.values||{}),['التاريخ']:e.target.value,['اليوم']:dayNameForDate(e.target.value)}})}/></div>
       <div className="field"><span>اليوم</span><input value={form.values?.['اليوم']||dayNameForDate(form.values?.['التاريخ'])} readOnly/></div>
-      <div className="field wide"><span>موضوع الاجتماع</span><textarea rows={2} value={form.values?.['موضوع الاجتماع']||''} onChange={e=>onChange({...form,values:{...(form.values||{}),['موضوع الاجتماع']:e.target.value}})}/></div>
-      <div className="field wide"><span>الهدف من الاجتماع</span><textarea rows={3} value={form.values?.['الهدف من الاجتماع']||''} onChange={e=>onChange({...form,values:{...(form.values||{}),['الهدف من الاجتماع']:e.target.value}})}/></div>
+      <div className="field wide"><span>موضوع الاجتماع</span><textarea rows={2} value={form.values?.['موضوع الاجتماع']||''} onChange={e=>handleFormChange({...form,values:{...(form.values||{}),['موضوع الاجتماع']:e.target.value}})}/></div>
+      <div className="field wide"><span>الهدف من الاجتماع</span><textarea rows={3} value={form.values?.['الهدف من الاجتماع']||''} onChange={e=>handleFormChange({...form,values:{...(form.values||{}),['الهدف من الاجتماع']:e.target.value}})}/></div>
       <div className="field wide principal-meeting-points"><span>سير الاجتماع (النقاط التي تم نقاشها)</span>
-       {(form.values?.['نقاط الاجتماع']||['']).map((point,index)=><div className="principal-meeting-point" key={index}><b>{index+1}.</b><textarea rows={2} value={point} onChange={e=>{const points=[...(form.values?.['نقاط الاجتماع']||[''])];points[index]=e.target.value;onChange({...form,values:{...(form.values||{}),['نقاط الاجتماع']:points}})}}/><button type="button" className="official-delete-row" aria-label="حذف النقطة" onClick={()=>{const points=(form.values?.['نقاط الاجتماع']||['']).filter((_,i)=>i!==index);onChange({...form,values:{...(form.values||{}),['نقاط الاجتماع']:points.length?points:['']}})}}><Trash2 size={14}/></button></div>)}
-       <Button variant="secondary" onClick={()=>onChange({...form,values:{...(form.values||{}),['نقاط الاجتماع']:[...(form.values?.['نقاط الاجتماع']||['']), '']}})}><Plus size={15}/> إضافة نقطة</Button>
+       {(form.values?.['نقاط الاجتماع']||['']).map((point,index)=><div className="principal-meeting-point" key={index}><b>{index+1}.</b><textarea rows={2} value={point} onChange={e=>{const points=[...(form.values?.['نقاط الاجتماع']||[''])];points[index]=e.target.value;handleFormChange({...form,values:{...(form.values||{}),['نقاط الاجتماع']:points}})}}/><button type="button" className="official-delete-row" aria-label="حذف النقطة" onClick={()=>{const points=(form.values?.['نقاط الاجتماع']||['']).filter((_,i)=>i!==index);handleFormChange({...form,values:{...(form.values||{}),['نقاط الاجتماع']:points.length?points:['']}})}}><Trash2 size={14}/></button></div>)}
+       <Button variant="secondary" onClick={()=>handleFormChange({...form,values:{...(form.values||{}),['نقاط الاجتماع']:[...(form.values?.['نقاط الاجتماع']||['']), '']}})}><Plus size={15}/> إضافة نقطة</Button>
       </div>
      </div>}
     {config.multipleGoals&&<div className="annual-goals-editor">
       <div className="annual-general-goal-editor">
-       {inputFor('الهدف العام',form.values?.['الهدف العام'],v=>onChange({...form,values:{...(form.values||{}),['الهدف العام']:v}}))}
+       {inputFor('الهدف العام',form.values?.['الهدف العام'],v=>handleFormChange({...form,values:{...(form.values||{}),['الهدف العام']:v}}))}
       </div>
       {annualGoalFields(form.values).map((goal,i)=><section className="annual-goal-card" key={goal.goalKey}>
        <h6>{goal.title}</h6>
-       {inputFor(goal.title,form.values?.[goal.goalKey],v=>onChange({...form,values:{...(form.values||{}),[goal.goalKey]:v}}))}
+       {inputFor(goal.title,form.values?.[goal.goalKey],v=>handleFormChange({...form,values:{...(form.values||{}),[goal.goalKey]:v}}))}
        <div className="annual-goal-outputs">{goal.outputs.map((label,j)=><div className="annual-output-editor" key={label}>
-        {inputFor(`المخرج ${goalOrdinal(j)} للهدف الخاص ${goalOrdinal(i)}`,form.values?.[label],v=>onChange({...form,values:{...(form.values||{}),[label]:v}}))}
+        {inputFor(`المخرج ${goalOrdinal(j)} للهدف الخاص ${goalOrdinal(i)}`,form.values?.[label],v=>handleFormChange({...form,values:{...(form.values||{}),[label]:v}}))}
         <AnnualOutputActivityTable rows={form.values?.[annualOutputRowsKey(i,j)]||[]} onChange={next=>updateAnnualOutputRows(i,j,next)}/>
        </div>)}</div>
        <div style={{display:'flex',gap:8,justifyContent:'flex-start',marginTop:10}}><Button variant="secondary" onClick={()=>beginEditGoal(i)}>تعديل الهدف</Button><Button color="danger" onClick={()=>askDeleteGoal(i)}>حذف الهدف</Button></div>
       </section>)}
-      <Button onClick={()=>onChange({...form,values:{...(form.values||{}),annual_goal_count:annualGoalFields(form.values).length+1}})}><Plus size={15}/> إضافة هدف خاص</Button>
+      <Button onClick={()=>handleFormChange({...form,values:{...(form.values||{}),annual_goal_count:annualGoalFields(form.values).length+1}})}><Plus size={15}/> إضافة هدف خاص</Button>
      </div>}
-     {fields.length>0&&tableMode&&!config.multipleGoals&&!config.hideFieldsInEntry&&<div className="generic-fields-grid">{fields.map(f=><React.Fragment key={f}>{isActivityForm&&f==='اليوم'?<div className="field"><span>اليوم</span><input value={form.values?.['اليوم']||dayNameForDate(form.values?.['التاريخ'])} readOnly/></div>:isActivityForm&&f==='التاريخ'?<div className="field"><span>التاريخ</span><input type="date" value={form.values?.['التاريخ']||''} onChange={e=>onChange({...form,values:{...(form.values||{}),['التاريخ']:e.target.value,...(activityHasDay?{'اليوم':dayNameForDate(e.target.value)}:{})}})}/></div> :config.multipleConsultationStudents&&f==='الطالب'?<div className="field" style={{position:'relative'}}>
+     {fields.length>0&&tableMode&&!config.multipleGoals&&!config.hideFieldsInEntry&&<div className="generic-fields-grid">{fields.map(f=><React.Fragment key={f}>{isActivityForm&&f==='اليوم'?<div className="field"><span>اليوم</span><input value={form.values?.['اليوم']||dayNameForDate(form.values?.['التاريخ'])} readOnly/></div>:isActivityForm&&f==='التاريخ'?<div className="field"><span>التاريخ</span><input type="date" value={form.values?.['التاريخ']||''} onChange={e=>handleFormChange({...form,values:{...(form.values||{}),['التاريخ']:e.target.value,...(activityHasDay?{'اليوم':dayNameForDate(e.target.value)}:{})}})}/></div> :config.multipleConsultationStudents&&f==='الطالب'?<div className="field" style={{position:'relative'}}>
 <span>{f}</span>
 {(() => {
  const ids=Array.isArray(form.values?.consultation_student_ids)?form.values.consultation_student_ids:(form.values?.student_id?[form.values.student_id]:[]);
@@ -595,7 +597,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
    const student=students.find(st=>String(st.id)===String(id));
    return {...(existing||{}),student_id:id,'اسم الطالب':student?.full_name||'','التاريخ':existing?.['التاريخ']||todayLocal()};
   });
-  onChange({...form,values:{...(form.values||{}),consultation_student_ids:next,student_id:next[0]||'',الطالب:names.join('\n')},rows:nextRows});
+  handleFormChange({...form,values:{...(form.values||{}),consultation_student_ids:next,student_id:next[0]||'',الطالب:names.join('\n')},rows:nextRows});
  };
  return <>
   <div style={{display:'flex',flexWrap:'wrap',gap:7,marginBottom:8}}>
@@ -629,7 +631,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
    const student=students.find(st=>String(st.id)===String(id));
    return {...(existing||{}),student_id:id,'اسم الطالب':student?.full_name||'','الطالب/الشخص':student?.full_name||'','التاريخ':existing?.['التاريخ']||todayLocal()};
   });
-  onChange({...form,values:{...(form.values||{}),consultation_student_ids:next,student_id:next[0]||'', [f]:names.join('، ')},rows:nextRows});
+  handleFormChange({...form,values:{...(form.values||{}),consultation_student_ids:next,student_id:next[0]||'', [f]:names.join('، ')},rows:nextRows});
  }} style={{border:0,background:'transparent',color:'#8b3939',fontWeight:'bold',fontSize:16,cursor:'pointer'}}>×</button>
  </span>:null;
 })}
@@ -656,7 +658,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
    const student=students.find(st=>String(st.id)===String(id));
    return {...(existing||{}),student_id:id,'اسم الطالب':student?.full_name||'','الطالب/الشخص':student?.full_name||'','التاريخ':existing?.['التاريخ']||todayLocal()};
   });
-  onChange({...form,values:{...(form.values||{}),consultation_student_ids:next,student_id:next[0]||'', [f]:names.join('، '),...(!form.values?.['التاريخ']?{'التاريخ':todayLocal()}:{})},rows:nextRows});
+  handleFormChange({...form,values:{...(form.values||{}),consultation_student_ids:next,student_id:next[0]||'', [f]:names.join('، '),...(!form.values?.['التاريخ']?{'التاريخ':todayLocal()}:{})},rows:nextRows});
   setStudentSearch('');
  }}
  style={{display:'block',width:'100%',padding:'12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,color:'#173f3b',cursor:'pointer'}}>
@@ -665,7 +667,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
 {!students.some(st=>(st.full_name||'').toLowerCase().includes(studentSearch.trim().toLowerCase()))&&
 <div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}
 </div>}
-</div>:(isStudentPicker&&(f==='اسم الطالب'||f==='الطالب'))?<div className="field"><span>{f}</span><select value={form.values?.student_id||''} onChange={e=>chooseStudent(e.target.value)}><option value="">اختر الطالب</option>{students.map(st=><option key={st.id} value={st.id}>{st.full_name}</option>)}</select></div>:inputFor(f,form.values?.[f],v=>onChange({...form,values:{...(form.values||{}),[f]:v}}))}</React.Fragment>)}</div>}
+</div>:(isStudentPicker&&(f==='اسم الطالب'||f==='الطالب'))?<div className="field"><span>{f}</span><select value={form.values?.student_id||''} onChange={e=>chooseStudent(e.target.value)}><option value="">اختر الطالب</option>{students.map(st=><option key={st.id} value={st.id}>{st.full_name}</option>)}</select></div>:inputFor(f,form.values?.[f],v=>handleFormChange({...form,values:{...(form.values||{}),[f]:v}}))}</React.Fragment>)}</div>}
     {isStudentRoster?<><div className="generic-fields-grid">
       <div className="field"><span>الصف</span><select value={rosterGrade} onChange={e=>{setRosterGrade(e.target.value);setRosterSection('');setRosterStudent('')}}><option value="">جميع الصفوف</option>{grades.map(g=><option key={g.id} value={g.id}>{g.name}</option>)}</select></div>
       <div className="field"><span>الشعبة</span><select value={rosterSection} onChange={e=>{setRosterSection(e.target.value);setRosterStudent('')}}><option value="">جميع الشعب</option>{rosterSections.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
@@ -673,15 +675,15 @@ const [achievementUploading,setAchievementUploading]=useState(false)
       <div className="field" style={{alignSelf:'end'}}><Button onClick={addRosterStudent} disabled={!rosterStudent}><Plus size={15}/> إضافة الطالب المختار</Button></div>
      </div><div className="official-rows-head"><strong>أعضاء البرلمان المضافون ({rows.length})</strong></div>
      <div className="official-entry-table-wrap"><table className="official-entry-table parliament-members-table" style={{tableLayout:"fixed",width:"100%"}}><colgroup><col style={{width:"26%"}}/><col style={{width:"13%"}}/><col style={{width:"8%"}}/><col style={{width:"31%"}}/><col style={{width:"17%"}}/><col style={{width:"5%"}}/></colgroup><thead><tr>{config.columns.map(c=><th key={c}>{c}</th>)}<th>حذف</th></tr></thead><tbody>{rows.map((row,i)=><tr key={i}><td>{row.name||row['اسم الطالب']||'—'}</td><td>{row.grade||row['الصف']||'—'}</td><td>{row.section||row['الشعبة']||'—'}</td><td><div className="field"><select value={row.role||''} onChange={e=>updateRow(i,'role',e.target.value)}><option value="">اختر الصفة</option>{PARLIAMENT_ROLES.map((role,index)=><option key={`${index}-${role}`} value={role}>{role}</option>)}</select></div></td><td><div className="field"><input value={row.notes||''} onChange={e=>updateRow(i,'notes',e.target.value)}/></div></td><td><button className="official-delete-row" onClick={()=>del(i)}><Trash2 size={14}/></button></td></tr>)}</tbody></table></div>
-    </>:tableMode&&!idAnnualPlan(config)?<>
+    </>:tableMode&&!idAnnualPlan(config)&&!isGroupSessionSummary?<>
       <div className="official-rows-head"><strong>سجل البيانات</strong><Button onClick={isOfficialActivityRecordForm?saveActivityRecord:add}><Plus size={15}/>{isOfficialActivityRecordForm?(editingActivityRecordIndex===null?'إضافة سجل':'حفظ التعديل'):config.consultationsMonitor?'إضافة استشارة':'إضافة سجل'}</Button></div>
-      <div className="official-entry-table-wrap"><table className={`official-entry-table ${idAnnualPlan(config)? "annual-plan-table":""} ${isParliamentMeeting?'parliament-team-meetings-table':''} ${isParliamentAchievement?'parliament-achievements-table':''} ${config.parliamentPlan?'parliament-plan-table':''}`} style={config.healthCases?{tableLayout:'fixed',width:'100%'}:idAnnualPlan(config)||isParliamentMeeting||isParliamentAchievement||config.parliamentPlan?{tableLayout:"fixed",width:"100%"}:undefined}>{config.parliamentPlan&&<colgroup><col style={{width:'16%'}}/><col style={{width:'22%'}}/><col style={{width:'8%'}}/><col style={{width:'19%'}}/><col style={{width:'15%'}}/><col style={{width:'15%'}}/><col style={{width:'5%'}}/></colgroup>}{idAnnualPlan(config)&&<colgroup><col style={{width:"22%"}}/>{Array.from({length:9},(_,i)=><col key={i} style={{width:"5.5%"}}/>)}<col style={{width:"14.25%"}}/><col style={{width:"14.25%"}}/></colgroup>}{isParliamentMeeting&&<colgroup><col style={{width:'10%'}}/><col style={{width:'12%'}}/><col style={{width:'19%'}}/><col style={{width:'23%'}}/><col style={{width:'31%'}}/><col style={{width:'5%'}}/></colgroup>}{isParliamentAchievement&&<colgroup><col style={{width:'10%'}}/><col style={{width:'13%'}}/><col style={{width:'24%'}}/><col style={{width:'20%'}}/><col style={{width:'28%'}}/><col style={{width:'5%'}}/></colgroup>}<thead>{idAnnualPlan(config)?<><tr><th rowSpan={2}>النشاط الاستراتيجي</th><th colSpan={4}>الفصل الأول</th><th colSpan={5}>الفصل الثاني</th><th rowSpan={2}>المسؤول / جهة التنفيذ</th><th rowSpan={2}>ملاحظات</th></tr><tr>{['9','10','11','12','1','2','3','4','5'].map(m=><th key={m}>{m}</th>)}</tr></>:<tr>{(isOfficialActivityRecordForm?activityRecordColumns:config.columns||[]).map(c=><th key={c}>{c}</th>)}<th>{isOfficialActivityRecordForm?'الإجراءات':'حذف'}</th></tr>}</thead><tbody>{rows.map((row,i)=><tr key={i}>{(idAnnualPlan(config)?['النشاط الاستراتيجي',...annualMonths,'المسؤول / جهة التنفيذ','ملاحظات']:(isOfficialActivityRecordForm?activityRecordColumns:(config.columns||[]))).map(c=><td key={c}>{isOfficialActivityRecordForm?(c==='اليوم'?(row[c]||dayNameForDate(row['التاريخ'])):(row[c]||'—')):idAnnualPlan(config)&&c==='النشاط الاستراتيجي'?<div className="annual-plan-row-label"><strong>{annualRowLabel(row)}</strong><b>({annualRowTotal(row)})</b></div>:idAnnualPlan(config)&&annualMonths.includes(c)?<div className="field annual-plan-month-field"><input type="number" min="0" step="1" inputMode="numeric" aria-label={`${annualRowLabel(row)} — شهر ${c}`} value={row[c]??'0'} onChange={e=>updateRow(i,c,e.target.value)}/></div>:(isParliamentMeeting||isParliamentAchievement)&&c==='اليوم'?<div className="field"><input value={row[c]||dayNameForDate(row['التاريخ'])} readOnly aria-label="اليوم"/></div>:(isParliamentMeeting||isParliamentAchievement)&&c==='التاريخ'?<div className="field"><input type="date" value={row[c]||''} onChange={e=>updateParliamentDate(i,e.target.value)}/></div>:isParliamentMeeting&&c==='الحضور'?<div className="parliament-attendance-options">{parliamentMembers.length?parliamentMembers.map(member=><label key={member.id}><input type="checkbox" checked={(Array.isArray(row[c])?row[c]:String(row[c]||'').split('،').map(x=>x.trim())).includes(member.name)} onChange={e=>updateAttendance(i,member.name,e.target.checked)}/><span>{member.name}</span></label>):<span className="parliament-attendance-empty">أضف أعضاء البرلمان أولًا من بند الأسماء</span>}</div>:config.multipleConsultationStudents&&c==='اسم الطالب'?<div className="field"><input type="text" value={row['اسم الطالب']||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''} readOnly/></div>:config.hotCasesMonitor&&c==='رمز الطالب'?<div className="field" style={{position:'relative'}}><input type="text" value={row.student_id?(row._studentName||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''):(row._studentSearch||'')} placeholder="ابحث باسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentName:'',_studentSearch:value,'رمز الطالب':'','الصف':''}:r)})}}/>{!row.student_id&&row._studentSearch?.trim()&&<div className="official-student-search-results" style={{position:'relative',zIndex:30,width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>{students.filter(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentName:st.full_name,_studentSearch:'','رمز الطالب':st.student_code||'','الصف':grade}:r)})}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name} — {st.student_code||'بدون رمز'}</button>)}</div>}</div>:config.healthCases&&c==='اسم الطالب'?<div className="field" style={{position:'relative'}}><input type="text" value={row.student_id?row[c]||'':row._studentSearch||''} placeholder="اكتب جزءاً من اسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentSearch:value,[c]:'','التاريخ':value.trim()?(r['التاريخ']||todayLocal()):(r['التاريخ']||''),'الصف والشعبة':''}:r)})}}/>{!row.student_id&&row._studentSearch?.trim()&&<div className="official-student-search-results" style={{position:'relative',width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>{students.filter(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';const section=st.sections?.name||sections.find(x=>String(x.id)===String(st.section_id))?.name||'';onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentSearch:'',[c]:st.full_name,'الصف والشعبة':[grade,section].filter(Boolean).join(' / ')}:r)})}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}{!students.some(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}</div>}</div>:config.consultationsMonitor&&c==='الطالب/الشخص'?<div className="field" style={{position:'relative',minWidth:150}}>
-<input type="text" value={row.student_id?(row[c]||''):(row._studentSearch||'')} placeholder="ابحث باسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentSearch:value,[c]:''}:r)})}}/>
+      <div className="official-entry-table-wrap"><table className={`official-entry-table ${idAnnualPlan(config)? "annual-plan-table":""} ${isParliamentMeeting?'parliament-team-meetings-table':''} ${isParliamentAchievement?'parliament-achievements-table':''} ${config.parliamentPlan?'parliament-plan-table':''}`} style={config.healthCases?{tableLayout:'fixed',width:'100%'}:idAnnualPlan(config)||isParliamentMeeting||isParliamentAchievement||config.parliamentPlan?{tableLayout:"fixed",width:"100%"}:undefined}>{config.parliamentPlan&&<colgroup><col style={{width:'16%'}}/><col style={{width:'22%'}}/><col style={{width:'8%'}}/><col style={{width:'19%'}}/><col style={{width:'15%'}}/><col style={{width:'15%'}}/><col style={{width:'5%'}}/></colgroup>}{idAnnualPlan(config)&&<colgroup><col style={{width:"22%"}}/>{Array.from({length:9},(_,i)=><col key={i} style={{width:"5.5%"}}/>)}<col style={{width:"14.25%"}}/><col style={{width:"14.25%"}}/></colgroup>}{isParliamentMeeting&&<colgroup><col style={{width:'10%'}}/><col style={{width:'12%'}}/><col style={{width:'19%'}}/><col style={{width:'23%'}}/><col style={{width:'31%'}}/><col style={{width:'5%'}}/></colgroup>}{isParliamentAchievement&&<colgroup><col style={{width:'10%'}}/><col style={{width:'13%'}}/><col style={{width:'24%'}}/><col style={{width:'20%'}}/><col style={{width:'28%'}}/><col style={{width:'5%'}}/></colgroup>}<thead>{idAnnualPlan(config)?<><tr><th rowSpan={2}>النشاط الاستراتيجي</th><th colSpan={4}>الفصل الأول</th><th colSpan={5}>الفصل الثاني</th><th rowSpan={2}>المسؤول / جهة التنفيذ</th><th rowSpan={2}>ملاحظات</th></tr><tr>{['9','10','11','12','1','2','3','4','5'].map(m=><th key={m}>{m}</th>)}</tr></>:<tr>{(isOfficialActivityRecordForm?activityRecordColumns:config.columns||[]).map(c=><th key={c}>{c}</th>)}<th>{isOfficialActivityRecordForm?'الإجراءات':'حذف'}</th></tr>}</thead><tbody>{rows.map((row,i)=><tr key={i}>{(idAnnualPlan(config)?['النشاط الاستراتيجي',...annualMonths,'المسؤول / جهة التنفيذ','ملاحظات']:(isOfficialActivityRecordForm?activityRecordColumns:(config.columns||[]))).map(c=><td key={c}>{isOfficialActivityRecordForm?(c==='اليوم'?(row[c]||dayNameForDate(row['التاريخ'])):(row[c]||'—')):idAnnualPlan(config)&&c==='النشاط الاستراتيجي'?<div className="annual-plan-row-label"><strong>{annualRowLabel(row)}</strong><b>({annualRowTotal(row)})</b></div>:idAnnualPlan(config)&&annualMonths.includes(c)?<div className="field annual-plan-month-field"><input type="number" min="0" step="1" inputMode="numeric" aria-label={`${annualRowLabel(row)} — شهر ${c}`} value={row[c]??'0'} onChange={e=>updateRow(i,c,e.target.value)}/></div>:(isParliamentMeeting||isParliamentAchievement)&&c==='اليوم'?<div className="field"><input value={row[c]||dayNameForDate(row['التاريخ'])} readOnly aria-label="اليوم"/></div>:(isParliamentMeeting||isParliamentAchievement)&&c==='التاريخ'?<div className="field"><input type="date" value={row[c]||''} onChange={e=>updateParliamentDate(i,e.target.value)}/></div>:isParliamentMeeting&&c==='الحضور'?<div className="parliament-attendance-options">{parliamentMembers.length?parliamentMembers.map(member=><label key={member.id}><input type="checkbox" checked={(Array.isArray(row[c])?row[c]:String(row[c]||'').split('،').map(x=>x.trim())).includes(member.name)} onChange={e=>updateAttendance(i,member.name,e.target.checked)}/><span>{member.name}</span></label>):<span className="parliament-attendance-empty">أضف أعضاء البرلمان أولًا من بند الأسماء</span>}</div>:config.multipleConsultationStudents&&c==='اسم الطالب'?<div className="field"><input type="text" value={row['اسم الطالب']||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''} readOnly/></div>:config.hotCasesMonitor&&c==='رمز الطالب'?<div className="field" style={{position:'relative'}}><input type="text" value={row.student_id?(row._studentName||students.find(st=>String(st.id)===String(row.student_id))?.full_name||''):(row._studentSearch||'')} placeholder="ابحث باسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;handleFormChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentName:'',_studentSearch:value,'رمز الطالب':'','الصف':''}:r)})}}/>{!row.student_id&&row._studentSearch?.trim()&&<div className="official-student-search-results" style={{position:'relative',zIndex:30,width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>{students.filter(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';handleFormChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentName:st.full_name,_studentSearch:'','رمز الطالب':st.student_code||'','الصف':grade}:r)})}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name} — {st.student_code||'بدون رمز'}</button>)}</div>}</div>:config.healthCases&&c==='اسم الطالب'?<div className="field" style={{position:'relative'}}><input type="text" value={row.student_id?row[c]||'':row._studentSearch||''} placeholder="اكتب جزءاً من اسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;handleFormChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentSearch:value,[c]:'','التاريخ':value.trim()?(r['التاريخ']||todayLocal()):(r['التاريخ']||''),'الصف والشعبة':''}:r)})}}/>{!row.student_id&&row._studentSearch?.trim()&&<div className="official-student-search-results" style={{position:'relative',width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>{students.filter(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{const grade=st.grades?.name||grades.find(g=>String(g.id)===String(st.grade_id))?.name||'';const section=st.sections?.name||sections.find(x=>String(x.id)===String(st.section_id))?.name||'';handleFormChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentSearch:'',[c]:st.full_name,'الصف والشعبة':[grade,section].filter(Boolean).join(' / ')}:r)})}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}{!students.some(st=>(st.full_name||'').toLowerCase().includes(row._studentSearch.trim().toLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}</div>}</div>:config.consultationsMonitor&&c==='الطالب/الشخص'?<div className="field" style={{position:'relative',minWidth:150}}>
+<input type="text" value={row.student_id?(row[c]||''):(row._studentSearch||'')} placeholder="ابحث باسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;handleFormChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:'',_studentSearch:value,[c]:''}:r)})}}/>
 {!row.student_id&&row._studentSearch?.trim()&&<div style={{position:'relative',zIndex:20,width:'100%',background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:4,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.16)'}}>
-{students.filter(st=>String(st.full_name||'').toLocaleLowerCase().includes(String(row._studentSearch||'').trim().toLocaleLowerCase())).slice(0,15).map(st=><button type="button" key={st.id} onClick={()=>onChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentSearch:'',[c]:st.full_name,'التاريخ':r['التاريخ']||todayLocal()}:r)})} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}
+{students.filter(st=>String(st.full_name||'').toLocaleLowerCase().includes(String(row._studentSearch||'').trim().toLocaleLowerCase())).slice(0,15).map(st=><button type="button" key={st.id} onClick={()=>handleFormChange({...form,rows:rows.map((r,index)=>index===i?{...r,student_id:st.id,_studentSearch:'',[c]:st.full_name,'التاريخ':r['التاريخ']||todayLocal()}:r)})} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}
 {!students.some(st=>String(st.full_name||'').toLocaleLowerCase().includes(String(row._studentSearch||'').trim().toLocaleLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}
 </div>}
-</div>:<div className="field">{(isParliamentMeeting||isParliamentAchievement||isActivityForm)&&c==='اليوم'?<input value={row[c]||''} readOnly aria-label="اليوم"/>:(isActivityForm&&c==='التاريخ')?<input type="date" value={row[c]||''} onChange={e=>{const value=e.target.value;onChange({...form,rows:rows.map((r,index)=>index===i?{...r,[c]:value,...(activityHasDay?{'اليوم':dayNameForDate(value)}:{})}:r)})}}/>:(isParliamentMeeting&&c==='التاريخ')||(isParliamentAchievement&&c==='التاريخ')?<input type="date" value={row[c]||''} onChange={e=>updateParliamentDate(i,e.target.value)}/>: (isParliamentMeeting&&c==='القرارات والتوصيات')||(isParliamentAchievement&&['النشاط (نوعه /اسمه)','الهدف منه','الموجز'].includes(c))||(config.parliamentPlan&&['الهدف الخاص','الإجراءات والأنشطة','النتائج المتوقعة','ملاحظات','مهمة التنفيذ'].includes(c))?<textarea rows={config.parliamentPlan?4:3} value={row[c]||''} onChange={e=>updateRow(i,c,e.target.value)}/>:<input type={(isMeetingForm&&c===dateColumn)|| (config.healthCases&&c==='التاريخ')||(config.consultationsMonitor&&c==='التاريخ')?'date':'text'} value={row[c]||''} onChange={e=>updateRow(i,c,e.target.value)}/>}</div>}</td>)}{!idAnnualPlan(config)&&<td>{isOfficialActivityRecordForm?<><button type="button" onClick={()=>editActivityRecord(i)} aria-label="تعديل السجل" title="تعديل" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",verticalAlign:"middle",width:46,height:46,margin:3,background:"#eaf3f1",color:"#075e59",border:0,borderRadius:10,padding:0,cursor:"pointer"}}><Pencil size={21}/></button><button type="button" className="official-delete-row" onClick={()=>deleteActivityRecord(i)} aria-label="حذف السجل" title="حذف" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",verticalAlign:"middle",width:46,height:46,minWidth:46,margin:3,padding:0,fontSize:0,lineHeight:1,borderRadius:10}}><Trash2 size={21}/></button></>:<button className="official-delete-row" onClick={()=>del(i)}><Trash2 size={14}/></button>}</td>}</tr>)}</tbody></table></div>{(isParliamentAchievement||isParliamentPlan)&&<div className="parliament-achievement-attachments"><input ref={achievementFileInput} type="file" hidden multiple accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.webm,.mov,.m4v,.3gp,.ogv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,image/*,video/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAchievementFiles}/><Button variant="secondary" onClick={()=>achievementFileInput.current?.click()} disabled={achievementUploading}><Paperclip size={16}/>{achievementUploading?'جارٍ رفع المرفقات...':config.activityPosters?'إرفاق ملفات':'إضافة المرفقات'}</Button><span className="parliament-achievement-attachment-hint">صور أو فيديوهات أو ملفات Office أو PDF (حتى 50 MB لكل ملف)</span>{(form.attachments||[]).length>0&&<div className="parliament-achievement-attachment-list">{form.attachments.map((a,i)=><div className="parliament-achievement-attachment" key={a.storage_path||i}><FileText size={16}/><span>{a.file_name}</span><button type="button" onClick={()=>openAchievementFile(a)} title="فتح المرفق"><ExternalLink size={14}/></button><button type="button" onClick={()=>removeAchievementFile(a)} title="حذف المرفق"><Trash2 size={14}/></button></div>)}</div>}</div>}
+</div>:<div className="field">{(isParliamentMeeting||isParliamentAchievement||isActivityForm)&&c==='اليوم'?<input value={row[c]||''} readOnly aria-label="اليوم"/>:(isActivityForm&&c==='التاريخ')?<input type="date" value={row[c]||''} onChange={e=>{const value=e.target.value;handleFormChange({...form,rows:rows.map((r,index)=>index===i?{...r,[c]:value,...(activityHasDay?{'اليوم':dayNameForDate(value)}:{})}:r)})}}/>:(isParliamentMeeting&&c==='التاريخ')||(isParliamentAchievement&&c==='التاريخ')?<input type="date" value={row[c]||''} onChange={e=>updateParliamentDate(i,e.target.value)}/>: (isParliamentMeeting&&c==='القرارات والتوصيات')||(isParliamentAchievement&&['النشاط (نوعه /اسمه)','الهدف منه','الموجز'].includes(c))||(config.parliamentPlan&&['الهدف الخاص','الإجراءات والأنشطة','النتائج المتوقعة','ملاحظات','مهمة التنفيذ'].includes(c))?<textarea rows={config.parliamentPlan?4:3} value={row[c]||''} onChange={e=>updateRow(i,c,e.target.value)}/>:<input type={(isMeetingForm&&c===dateColumn)|| (config.healthCases&&c==='التاريخ')||(config.consultationsMonitor&&c==='التاريخ')?'date':'text'} value={row[c]||''} onChange={e=>updateRow(i,c,e.target.value)}/>}</div>}</td>)}{!idAnnualPlan(config)&&<td>{isOfficialActivityRecordForm?<><button type="button" onClick={()=>editActivityRecord(i)} aria-label="تعديل السجل" title="تعديل" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",verticalAlign:"middle",width:46,height:46,margin:3,background:"#eaf3f1",color:"#075e59",border:0,borderRadius:10,padding:0,cursor:"pointer"}}><Pencil size={21}/></button><button type="button" className="official-delete-row" onClick={()=>deleteActivityRecord(i)} aria-label="حذف السجل" title="حذف" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",verticalAlign:"middle",width:46,height:46,minWidth:46,margin:3,padding:0,fontSize:0,lineHeight:1,borderRadius:10}}><Trash2 size={21}/></button></>:<button className="official-delete-row" onClick={()=>del(i)}><Trash2 size={14}/></button>}</td>}</tr>)}</tbody></table></div>{(isParliamentAchievement||isParliamentPlan)&&<div className="parliament-achievement-attachments"><input ref={achievementFileInput} type="file" hidden multiple accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.webm,.mov,.m4v,.3gp,.ogv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,image/*,video/*,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={uploadAchievementFiles}/><Button variant="secondary" onClick={()=>achievementFileInput.current?.click()} disabled={achievementUploading}><Paperclip size={16}/>{achievementUploading?'جارٍ رفع المرفقات...':config.activityPosters?'إرفاق ملفات':'إضافة المرفقات'}</Button><span className="parliament-achievement-attachment-hint">صور أو فيديوهات أو ملفات Office أو PDF (حتى 50 MB لكل ملف)</span>{(form.attachments||[]).length>0&&<div className="parliament-achievement-attachment-list">{form.attachments.map((a,i)=><div className="parliament-achievement-attachment" key={a.storage_path||i}><FileText size={16}/><span>{a.file_name}</span><button type="button" onClick={()=>openAchievementFile(a)} title="فتح المرفق"><ExternalLink size={14}/></button><button type="button" onClick={()=>removeAchievementFile(a)} title="حذف المرفق"><Trash2 size={14}/></button></div>)}</div>}</div>}
     </>:<div className="generic-fields-grid">{fields.map((f,i)=><React.Fragment key={f}>{config.consultationsMonitor&&f==='الطالب/الشخص'?<div className="field" style={{position:'relative'}}>
 <span>{f}</span>
 <input
@@ -692,7 +694,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
  onChange={e=>{
   const value=e.target.value;
   setStudentSearch(value);
-  onChange({...form,values:{...(form.values||{}),student_id:'',['الطالب/الشخص']:''}});
+  handleFormChange({...form,values:{...(form.values||{}),student_id:'',['الطالب/الشخص']:''}});
  }}
 />
 {studentSearch.trim()&&!form.values?.student_id&&<div className="official-student-search-results" style={{
@@ -704,7 +706,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
 {students.filter(st=>(st.full_name||'').toLowerCase().includes(studentSearch.trim().toLowerCase())).slice(0,20).map(st=><button
  type="button" key={st.id}
  onClick={()=>{
-  onChange({...form,values:{...(form.values||{}),student_id:st.id,['الطالب/الشخص']:st.full_name}});
+  handleFormChange({...form,values:{...(form.values||{}),student_id:st.id,['الطالب/الشخص']:st.full_name}});
   setStudentSearch('');
  }}
  style={{display:'block',width:'100%',padding:'12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}
@@ -725,7 +727,7 @@ const [achievementUploading,setAchievementUploading]=useState(false)
                             const student=students.find(st=>String(st.id)===String(id));
                             return {...(existing||{}),student_id:id,'اسم الطالب':student?.full_name||'','التاريخ':existing?.['التاريخ']||todayLocal()};
                           });
-                          onChange({...form,values:{...(form.values||{}),consultation_student_ids:next,student_id:next[0]||'',الطالب:names.join('\n')},rows:nextRows});
+                          handleFormChange({...form,values:{...(form.values||{}),consultation_student_ids:next,student_id:next[0]||'',الطالب:names.join('\n')},rows:nextRows});
  };
  return <>
   <div style={{display:'flex',flexWrap:'wrap',gap:7,marginBottom:8}}>
@@ -742,11 +744,11 @@ const [achievementUploading,setAchievementUploading]=useState(false)
   </div>}
  </>;
 })()}
-</div>:(isStudentPicker&&(f==='اسم الطالب'||f==='الطالب'))?<div className="field"><span>بحث عن الطالب</span><input value={studentSearch} placeholder="اكتب جزءًا من اسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;setStudentSearch(value);onChange({...form,values:{...(form.values||{}),student_id:'',[f]:'',...(f==='الطالب'?{'الصف':'','الشعبة':''}:{'الصف والشعبة':''})}})}}/>
+</div>:isGroupSessionSummary&&f==='تصنيف الإرشاد'?<div className="field"><span>تصنيف الإرشاد</span><select value={form.values?.['تصنيف الإرشاد']||''} onChange={e=>handleFormChange({...form,values:{...(form.values||{}),'تصنيف الإرشاد':e.target.value}})}><option value="">اختر تصنيف الإرشاد</option>{['أكاديمي','سلوكي','نفسي/اجتماعي','مهني','قيمي'].map(type=><option key={type} value={type}>{type}</option>)}</select></div>:(isStudentPicker&&(f==='اسم الطالب'||f==='الطالب'))?<div className="field"><span>بحث عن الطالب</span><input value={studentSearch} placeholder="اكتب جزءًا من اسم الطالب..." autoComplete="off" onChange={e=>{const value=e.target.value;setStudentSearch(value);handleFormChange({...form,values:{...(form.values||{}),student_id:'',[f]:'',...(f==='الطالب'?{'الصف':'','الشعبة':''}:{'الصف والشعبة':''})}})}}/>
 {studentSearch.trim()&&<div className="official-student-search-results" style={{position:'relative',zIndex:20,background:'#fff',border:'1px solid #d8c89f',borderRadius:10,marginTop:5,maxHeight:220,overflowY:'auto',boxShadow:'0 5px 16px rgba(0,0,0,.12)'}}>
 {students.filter(st=>(st.full_name||'').toLowerCase().includes(studentSearch.trim().toLowerCase())).slice(0,12).map(st=><button type="button" key={st.id} onClick={()=>{chooseStudent(st.id);setStudentSearch(st.full_name)}} style={{display:'block',width:'100%',padding:'11px 12px',textAlign:'right',background:'#fff',border:0,borderBottom:'1px solid #eee',fontSize:14,cursor:'pointer',color:'#173f3b'}}>{st.full_name}</button>)}
 {!students.some(st=>(st.full_name||'').toLowerCase().includes(studentSearch.trim().toLowerCase()))&&<div style={{padding:12,textAlign:'center',color:'#888'}}>لا توجد أسماء مطابقة</div>}
-</div>}</div>:inputFor(f,form.values?.[f],v=>onChange({...form,values:{...(form.values||{}),[f]:v}}))}</React.Fragment>)}</div>}
+</div>}</div>:inputFor(f,form.values?.[f],v=>handleFormChange({...form,values:{...(form.values||{}),[f]:v}}))}</React.Fragment>)}</div>}
     {isOfficialAttachmentForm&&<section className="parliament-achievement-attachments" style={{margin:'18px 0'}}>
       <h3 style={{margin:'0 0 10px'}}>مرفقات النموذج</h3>
       {!readOnly&&<>
@@ -792,9 +794,8 @@ const [achievementUploading,setAchievementUploading]=useState(false)
      </section>}
     <div className="official-signature-row"><div><span>اسم المرشد التربوي</span><strong>{profile?.full_name||'—'}</strong><span>اسم المدير</span><strong>{profile?.manager_name||'—'}</strong></div><div><span>التوقيع</span><div className="official-signature-script">{profile?.signature||profile?.full_name||'التوقيع'}</div></div></div>
     <div className="meeting-entry-actions">
-<Button onClick={saveWithNotice}><Save size={16}/> حفظ البيانات</Button>
+<Button disabled={isGroupSessionSummary&&!groupSessionDirty} onClick={saveWithNotice}><Save size={16}/> حفظ البيانات</Button>
 <Button variant="secondary" onClick={onShowPreview}><Eye size={16}/> عرض النموذج الرسمي</Button>
-{isGroupSessionSummary&&<Button onClick={onAddGroupSession} disabled={!onAddGroupSession}><Plus size={16}/> إضافة جلسة</Button>}
 </div>
 {isGroupSessionSummary&&<section style={{marginTop:20,padding:16,border:'1px solid #dce8e3',borderRadius:14,background:'#fbfdfc',direction:'rtl'}}>
 <h3 style={{margin:'0 0 12px',color:'#075b57'}}>سجلات الجلسات ({groupSessionRecords.length})</h3>
@@ -811,7 +812,7 @@ return <div key={record.id} style={{display:'flex',flexDirection:'row',alignItem
 <span style={{display:'block',marginTop:4,fontSize:11,color:'#777'}}>تاريخ الحفظ: {date?String(date).slice(0,10):'غير محدد'}</span>
 </div>
 <div style={{display:'flex',gap:7,flexShrink:0,alignItems:'center'}}>
- <Button type="button" onClick={()=>onEditGroupSession?.(record)}><Pencil size={14}/> تعديل</Button>
+ <Button type="button" onClick={()=>{setGroupSessionDirty(true);onEditGroupSession?.(record)}}><Pencil size={14}/> تعديل</Button>
  <Button type="button" variant="secondary" onClick={()=>onDeleteGroupSession?.(record)}><Trash2 size={14}/> حذف</Button>
 </div>
 </div>

@@ -5,7 +5,7 @@ import { currentUser,currentProfile,requireSemesterReportClient } from '../../se
 import { listOfficialFormRecords, listOfficialActivityRecords } from '../../services/officialFormsApi'
 import OfficialDocumentHeader from './OfficialDocumentHeader'
 
-const MONTHS=[8,9,10,11,12,1,2,3,4,5]
+const MONTHS=[8,9,10,11,12,1,2,3,4,5,6]
 const WEEKLY_ACTIVITY_TYPES=[
  'مقابلة مدير/ة','مقابلة معلم/ة','مقابلة أولياء أمور','مقابلة مؤسسات','مقابلة تدريب خريجي جامعات','مقابلة طالب',
  'اجتماع مدير/ة','اجتماع معلم/ة','اجتماع أولياء أمور',
@@ -175,16 +175,20 @@ if(parentIndex!==-1)labels.splice(parentIndex+1,0,...GROUP_GUIDANCE_SUBTYPES)
      if(error)throw error
      ;(data||[]).forEach(row=>{
       if(source.table==='interviews'){
-       const person=String(row.person||row.person_type||row.interviewed_person||row.person_interviewed||row.interviewee||'').trim()
-       const categories={
-        'تغريد قدومي':'مقابلة مدير/ة',
-        'ولي الأمر':'مقابلة أولياء أمور',
-        'مؤسسات أخرى':'مقابلة مؤسسات',
-        'تدريب خريجي الجامعات':'مقابلة تدريب خريجي جامعات',
-        'طالب':'مقابلة طالب'
-       }
-       const label=person?categories[person]: 'مقابلة طالب'
-       if(label)add(label,row,source.dates)
+     if(row.consultation_type==='مقابلة معلم/ة'){
+          add('مقابلة معلم/ة',row,source.dates)
+        }else{
+          const person=String(row.person||row.person_type||row.interviewed_person||row.person_interviewed||row.interviewee||'').trim()
+          const categories={
+            'تغريد قدومي':'مقابلة مدير/ة',
+            'ولي الأمر':'مقابلة أولياء أمور',
+            'مؤسسات أخرى':'مقابلة مؤسسات',
+            'تدريب خريجي الجامعات':'مقابلة تدريب خريجي جامعات',
+            'طالب':'مقابلة طالب'
+          }
+          const label=person?categories[person]:'مقابلة طالب'
+          if(label)add(label,row,source.dates)
+        }
       }else add(source.label,row,source.dates)
      })
     }catch(e){console.warn(`تعذر قراءة ${source.table}`,e)}

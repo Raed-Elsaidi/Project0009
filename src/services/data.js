@@ -410,6 +410,34 @@ export async function listInterviewRecords(person) {
   return data || []
 }
 
+export async function listTeacherInterviewRecords() {
+  const profile = await currentProfile()
+  if (!profile) throw new Error('تعذر تحميل بيانات الحساب.')
+
+  let query = db().from('interviews')
+    .select('*')
+    .eq('consultation_type', 'مقابلة معلم/ة')
+
+  if (profile.role === 'DIRECTORATE') {
+    const directorateId = profile.directorate_id || profile.schools?.directorate_id
+    if (!directorateId) throw new Error('حساب رئيس القسم غير مرتبط بمديرية.')
+    const schools = await listSchoolsByDirectorate(directorateId)
+    const ids = schools.map(s => s.id).filter(Boolean)
+    if (!ids.length) return []
+    query = query.in('school_id', ids)
+  } else {
+    if (!profile.school_id) throw new Error('لم يتم ربط حسابك بمدرسة بعد.')
+    query = query.eq('school_id', profile.school_id)
+  }
+
+  const { data, error } = await query
+    .order('interview_date', { ascending: false })
+    .order('created_at', { ascending: false })
+
+  if (error) throw error
+  return data || []
+}
+
 export async function listDirectorateInterviewRecords(schoolYearId = '', semesterId = '') {
   const profile = await currentProfile()
   if (!profile || profile.role !== 'DIRECTORATE') {

@@ -485,7 +485,7 @@ useEffect(()=>{
 
       'meeting-principal','meeting-teacher','meeting-parents',
 
-      'group-counseling-plan','group-session-details','semester-report',
+      'group-counseling-plan','group-session-details','group-session-summary','semester-report',
 
       'case-study','consultations-monitor','health-cases',
 
@@ -1538,7 +1538,7 @@ const createNewPrincipalMeeting=()=>{
 
  const addGroupSession=async()=>{
   if(id!=='group-session-summary')return;
-  if(!profile?.school_id){setError('تعذر تحديد المدرسة.');return}
+  if(!profile?.school_id)throw new Error('تعذر تحديد المدرسة.');
   const formToSave={
    ...form,
    _document_snapshot:form?._document_snapshot||{
@@ -1578,6 +1578,7 @@ const createNewPrincipalMeeting=()=>{
    setNotice('تم حفظ الجلسة وإضافتها كسجل مستقل بنجاح.');
   }catch(e){
    setError(getArabicError(e,'تعذر حفظ الجلسة في قاعدة البيانات.'));
+   throw e;
   }
  };
 

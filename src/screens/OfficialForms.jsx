@@ -1553,7 +1553,7 @@ const createNewPrincipalMeeting=()=>{
     formId:id,
     profile,
     form:formToSave,
-    recordId:null
+    recordId:activeMeetingRecordId||null
    });
    if(!saved?.id)throw new Error('لم يصل تأكيد حفظ الجلسة من قاعدة البيانات.');
    const records=await listOfficialFormRecords(
